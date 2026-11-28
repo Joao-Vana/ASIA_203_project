@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Royal Family Lineage Explorer</title>
+
+  <!-- Tailwind CSS for responsive layout and UI controls -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter for clean UI & Cinzel for regal headings -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <style>
+    /* =========================================================================
+       1. BASE TYPOGRAPHY & THEME TOKENS
+       ========================================================================= */
+    :root {
+      --tree-line: #cbd5e1;
+      --parchment: #f8f5ef;
+      --ink-dark: #1e293b;
+      --gold-accent: #b48a3e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--parchment);
+      color: var(--ink-dark);
+      overflow: hidden; /* Viewport handles panning & zooming */
+    }
+
+    .font-regal {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    /* Subtle archival dot-grid background for the interactive canvas */
+    .canvas-bg {
+      background-color: #f6f3ec;
+      background-image: radial-gradient(#d6cfc0 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* =========================================================================
+       2. PURE CSS HIERARCHICAL FAMILY TREE CONNECTORS
+       ========================================================================= */
+    .tree {
+      display: inline-block;
+      padding: 40px 60px;
+    }
+
+    .tree ul {
+      display: flex;
+      justify-content: center;
+      padding-top: 28px;
+      position: relative;
+      margin: 0;
+      padding-left: 0;
+    }
+
+    /* Remove top spacing on the root list */
+    .tree > ul {
+      padding-top: 0;
+    }
+
+    .tree li {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      padding: 28px 14px 0 14px;
+      list-style-type: none;
+    }
+
+    /* Remove top connector spacing on the root node */
+    .tree > ul > li {
+      padding-top: 0;
+    }
+
+    /* Horizontal & vertical lines above each child node */
+    .tree li::before,
+    .tree li::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 50%;
+      border-top: 2px solid var(--tree-line);
+      width: 50%;
+      height: 28px;
+      pointer-events: none;
+    }
+
+    .tree li::after {
+      right: auto;
+      left: 50%;
+      border-left: 2px solid var(--tree-line);
+    }
+
+    /* Hide top lines for root or single-child nodes where no sibling bar is needed */
+    .tree li:only-child::after,
+    .tree li:only-child::before {
+      display: none;
+    }
+
+    .tree li:only-child {
+      padding-top: 0;
+    }
+
+    /* Keep a straight vertical connector for a single child below a parent */
+    .tree ul ul > li:only-child {
+      padding-top: 28px;
+    }
+
+    .tree ul ul > li:only-child::after {
+      display: block;
+      border-top: none;
+    }
+
+    /* Trim outer horizontal stubs on first and last siblings */
+    .tree li:first-child::before,
+    .tree li:last-child::after {
+      border: 0 none;
+    }
+
+    /* Rounded elbows for first and last siblings */
+    .tree li:last-child::before {
+      border-right: 2px solid var(--tree-line);
+      border-radius: 0 8px 0 0;
+    }
+
+    .tree li:first-child::after {
+      border-radius: 8px 0 0 0;
+    }
+
+    /* Downward connector stem from parent card to children's horizontal bar */
+    .tree ul ul::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      border-left: 2px solid var(--tree-line);
+      width: 0;
+      height: 28px;
+      pointer-events: none;
+    }
+
+    /* =========================================================================
+       3. 3D FLIPPING PORTRAIT CARDS (175px x 235px)
+       ========================================================================= */
+    .card-scene {
+      width: 175px;
+      height: 235px;
+      perspective: 1100px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.25s ease, transform 0.25s ease, filter 0.25s ease;
+    }
+
+    .card-scene.is-dimmed {
+      opacity: 0.24;
+      filter: grayscale(0.65);
+    }
+
+    .card-scene.is-highlighted {
+      transform: translateY(-4px) scale(1.03);
+    }
+
+    .card-scene.is-highlighted .card-face {
+      box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9),
+                  0 14px 28px -6px rgba(15, 23, 42, 0.35);
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 14px;
+      border: 4px solid var(--node-color, #b48a3e);
+      overflow: hidden;
+      box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.2),
+                  0 4px 8px -4px rgba(15, 23, 42, 0.12);
+      transition: border-color 0.3s ease, box-shadow 0.25s ease;
+    }
+
+    .card-scene:hover .card-face {
+      box-shadow: 0 16px 30px -8px rgba(15, 23, 42, 0.28);
+    }
+
+    /* --- FRONT FACE --- */
+    .card-front {
+      background: #0f172a;
+    }
+
+    .portrait-box {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: linear-gradient(155deg, #273449 0%, #111827 100%);
+    }
+
+    /* Dark bottom-to-top gradient scrim for crisp white overlay text */
+    .portrait-box::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to top,
+        rgba(15, 23, 42, 0.95) 0%,
+        rgba(15, 23, 42, 0.62) 34%,
+        rgba(15, 23, 42, 0.08) 62%,
+        rgba(15, 23, 42, 0) 100%
+      );
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .portrait-img {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top center; /* Keeps crowns and heads uncropped */
+      display: block;
+    }
+
+    /* Inline SVG royal silhouette & monogram fallback behind the overlay */
+    .portrait-fallback {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 34px;
+      background: radial-gradient(circle at 50% 30%, #334155 0%, #1e293b 55%, #0f172a 100%);
+      color: rgba(248, 250, 252, 0.85);
+    }
+
+    /* Active filter pill on the front face (hidden in Default mode) */
+    .front-filter-pill {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 3;
+      max-width: 138px;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #ffffff;
+      background-color: var(--node-color, #b48a3e);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.25s ease, transform 0.25s ease, background-color 0.3s ease;
+      pointer-events: none;
+    }
+
+    .front-filter-pill.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Name & reign dates pinned directly on the portrait */
+    .portrait-overlay {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 3;
+      padding: 10px 10px 9px 10px;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .portrait-name {
+      font-family: 'Cinzel', Georgia, serif;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #ffffff;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+      margin: 0;
+    }
+
+    .portrait-reign {
+      font-size: 10.5px;
+      font-weight: 500;
+      color: #e2e8f0;
+      margin-top: 2px;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+    }
+
+    /* --- BACK FACE --- */
+    .card-back {
+      transform: rotateY(180deg);
+      background: #fffdf8;
+      display: flex;
+      flex-direction: column;
+      padding: 11px 11px 10px 11px;
+      text-align: left;
+    }
+
+    .bio-lens-badge {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      padding: 2px 7px;
+      border-radius: 9999px;
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #ffffff;
+      background-color: var(--node-color, #b48a3e);
+      margin-bottom: 6px;
+      transition: background-color 0.3s ease;
+    }
+
+    .card-bio {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #334155;
+      padding-right: 3px;
+    }
+
+    /* Subtle custom scrollbar for card biographies */
+    .card-bio::-webkit-scrollbar {
+      width: 4px;
+    }
+    .card-bio::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+
+    /* Panning cursor states */
+    #viewport {
+      cursor: grab;
+      touch-action: none;
+    }
+    #viewport.is-dragging {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+
+<body class="h-screen w-screen flex flex-col md:flex-row">
+  <!-- =========================================================================
+       MOBILE TOP BAR (Visible only on small screens)
+       ========================================================================= -->
+  <header class="md:hidden flex items-center justify-between px-4 py-3 bg-slate-900 text-amber-50 border-b border-amber-500/30 z-30 shrink-0">
+    <div>
+      <h1 class="font-regal text-base font-bold tracking-wide text-amber-300 leading-tight">
+        Royal Lineage Explorer
+      </h1>
+      <p class="text-[11px] text-slate-300">Tudor &amp; Stuart Succession</p>
+    </div>
+    <button
+      id="mobile-menu-btn"
+      type="button"
+      class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-semibold text-amber-200 hover:bg-slate-700 transition"
+    >
+      Controls
+    </button>
+  </header>
+
+  <!-- =========================================================================
+       LEFT SIDEBAR (~280px on Desktop, Collapsible Drawer on Mobile)
+       ========================================================================= -->
+  <aside
+    id="sidebar"
+    class="hidden md:flex flex-col w-full md:w-[285px] shrink-0 bg-slate-900 text-slate-100 border-r border-amber-500/20 shadow-xl z-20 max-h-[70vh] md:max-h-screen overflow-y-auto"
+  >
+    <!-- App Title & Subtitle -->
+    <div class="p-5 border-b border-slate-800">
+      <div class="flex items-center gap-2.5 mb-1">
+        <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-300">
+          <!-- Crown Icon -->
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+          </svg>
+        </span>
+        <h1 class="font-regal text-lg font-bold tracking-wide text-amber-200 leading-snug">
+          Royal Lineage
+        </h1>
+      </div>
+      <p class="text-xs text-slate-400 leading-relaxed mt-1">
+        Click any portrait card to flip its biography. Switch filters below to recolor the tree and shift the historical lens.
+      </p>
+    </div>
+
+    <!-- Filter Selector Buttons (Color + Bio Perspective) -->
+    <div class="p-5 border-b border-slate-800">
+      <h2 class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90 mb-3">
+        Color &amp; Biography Lens
+      </h2>
+      <div id="filter-buttons" class="flex flex-col gap-2">
+        <button
+          type="button"
+          data-filter="default"
+          class="filter-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-between border"
+        >
+          <span>Default (Overview)</span>
+          <span class="text-[11px] opacity-75">General</span>
+        </button>
+
+        <button
+          type="button"
+          data-filter="religion"
+          class="filter-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-between border"
+        >
+          <span>Religion</span>
+          <span class="text-[11px] opacity-75">Faith Lens</span>
+        </button>
+
+        <button
+          type="button"
+          data-filter="country"
+          class="filter-btn w-full text-left px-3.5 py-2.5 rounded-xl text-sm font-medium transition flex items-center justify-between border"
+        >
+          <span>Country</span>
+          <span class="text-[11px] opacity-75">Realm Lens</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Dynamic Color Legend -->
+    <div class="p-5 border-b border-slate-800 flex-1">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">
+          Legend
+        </h2>
+        <button
+          id="clear-highlight-btn"
+          type="button"
+          class="hidden text-[11px] text-amber-300 hover:text-amber-200 underline"
+        >
+          Clear highlight
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-400 mb-3">
+        Click a category to highlight matching rulers.
+      </p>
+      <div id="legend-container" class="flex flex-col gap-1.5">
+        <!-- Populated dynamically by renderLegend() -->
+      </div>
+    </div>
+
+    <!-- Canvas Controls -->
+    <div class="p-5 bg-slate-950/40">
+      <h2 class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90 mb-3">
+        Viewport Controls
+      </h2>
+
+      <!-- Zoom & Reset Row -->
+      <div class="grid grid-cols-3 gap-2 mb-2.5">
+        <button
+          id="zoom-in-btn"
+          type="button"
+          title="Zoom In"
+          class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base font-bold text-slate-100 transition active:scale-95"
+        >
+          +
+        </button>
+        <button
+          id="zoom-out-btn"
+          type="button"
+          title="Zoom Out"
+          class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base font-bold text-slate-100 transition active:scale-95"
+        >
+          &minus;
+        </button>
+        <button
+          id="reset-view-btn"
+          type="button"
+          title="Reset Pan & Zoom"
+          class="py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold text-amber-200 transition active:scale-95"
+        >
+          Reset
+        </button>
+      </div>
+
+      <!-- Flip All Back Button -->
+      <button
+        id="flip-all-back-btn"
+        type="button"
+        class="w-full py-2.5 px-3 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-xs font-semibold text-amber-200 transition active:scale-95"
+      >
+        Flip All Cards Back
+      </button>
+
+      <!-- Live Zoom Readout -->
+      <div class="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+        <span>Drag canvas to pan</span>
+        <span id="zoom-readout" class="font-mono text-slate-300">100%</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- =========================================================================
+       RIGHT MAIN VIEWPORT (Interactive Pan & Zoom Family Tree)
+       ========================================================================= -->
+  <main id="viewport" class="relative flex-1 overflow-hidden canvas-bg">
+    <!-- Transformable Canvas Container -->
+    <div id="canvas-stage" class="origin-top-left will-change-transform">
+      <div id="tree-root" class="tree"></div>
+    </div>
+
+    <!-- Subtle Status Toast (Non-blocking alternative to alert) -->
+    <div
+      id="status-toast"
+      class="pointer-events-none fixed bottom-4 right-4 px-3.5 py-2 rounded-xl bg-slate-900/90 text-amber-100 text-xs font-medium shadow-lg border border-amber-500/30 opacity-0 translate-y-2 transition-all duration-300 z-30"
+    ></div>
+  </main>
+
+  <!-- =========================================================================
+       APPLICATION SCRIPT
+       ========================================================================= -->
+  <script>
+    /**
+     * =========================================================================
+     * 1. COLOR MAPS & FILTER LABELS
+     *    Customize these categories and hex colors to match your history topic.
+     * =========================================================================
+     */
+    const COLOR_MAPS = {
+      default: {
+        "Royal Lineage": "#b48a3e"
+      },
+      religion: {
+        "Catholic": "#b91c1c",
+        "Anglican": "#1d4ed8",
+        "Protestant": "#047857"
+      },
+      country: {
+        "England": "#9f1239",
+        "Scotland": "#1e40af",
+        "England & Scotland": "#6d28d9"
+      }
+    };
+
+    const FILTER_BADGE_LABELS = {
+      default: "Overview",
+      religion: "Religion Focus",
+      country: "Country Focus"
+    };
+
+    /**
+     * =========================================================================
+     * 2. ROYAL FAMILY DATA (CLEAN STRUCTURE — NO BIO TEXT HERE)
+     *    - Keep image paths relative (e.g. "images/henry-vii.jpg") with NO leading slash.
+     *    - Biographies are loaded automatically from "bios/<id>.json".
+     * =========================================================================
+     */
+    const royalData = {
+      id: "henry-vii",
+      name: "Henry VII",
+      reign: "1485–1509",
+      spouse: "Elizabeth of York",
+      religion: "Catholic",
+      country: "England",
+      image: "images/henry-vii.jpg",
+      children: [
+        {
+          id: "henry-viii",
+          name: "Henry VIII",
+          reign: "1509–1547",
+          spouse: "Six Wives",
+          religion: "Anglican",
+          country: "England",
+          image: "images/henry-viii.jpg",
+          children: [
+            {
+              id: "edward-vi",
+              name: "Edward VI",
+              reign: "1547–1553",
+              spouse: "Unmarried",
+              religion: "Protestant",
+              country: "England",
+              image: "images/edward-vi.jpg",
+              children: []
+            },
+            {
+              id: "mary-i",
+              name: "Mary I",
+              reign: "1553–1558",
+              spouse: "Philip II of Spain",
+              religion: "Catholic",
+              country: "England",
+              image: "images/mary-i.jpg",
+              children: []
+            },
+            {
+              id: "elizabeth-i",
+              name: "Elizabeth I",
+              reign: "1558–1603",
+              spouse: "Unmarried",
+              religion: "Anglican",
+              country: "England",
+              image: "images/elizabeth-i.jpg",
+              children: []
+            }
+          ]
+        },
+        {
+          id: "margaret-tudor",
+          name: "Margaret Tudor",
+          reign: "Queen Consort, 1503–1513",
+          spouse: "James IV of Scotland",
+          religion: "Catholic",
+          country: "Scotland",
+          image: "images/margaret-tudor.jpg",
+          children: [
+            {
+              id: "james-v",
+              name: "James V",
+              reign: "1513–1542",
+              spouse: "Mary of Guise",
+              religion: "Catholic",
+              country: "Scotland",
+              image: "images/james-v.jpg",
+              children: [
+                {
+                  id: "mary-queen-of-scots",
+                  name: "Mary, Queen of Scots",
+                  reign: "1542–1567",
+                  spouse: "Lord Darnley (m. 2nd)",
+                  religion: "Catholic",
+                  country: "Scotland",
+                  image: "images/mary-queen-of-scots.jpg",
+                  children: [
+                    {
+                      id: "james-vi-and-i",
+                      name: "James VI & I",
+                      reign: "1567–1625 / 1603–1625",
+                      spouse: "Anne of Denmark",
+                      religion: "Protestant",
+                      country: "England & Scotland",
+                      image: "images/james-vi-and-i.jpg",
+                      children: []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    /**
+     * =========================================================================
+     * 3. APPLICATION STATE & BIOGRAPHY CACHE
+     * =========================================================================
+     */
+    const bioCache = {};
+    let activeFilter = "default";      // "default" | "religion" | "country"
+    let highlightedValue = null;       // Active legend category filter, or null
+
+    // Viewport Pan & Zoom state
+    let scale = 1;
+    let translateX = 0;
+    let translateY = 0;
+    let isPointerDown = false;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let originTranslateX = 0;
+    let originTranslateY = 0;
+    let dragDistance = 0;
+
+    // DOM References
+    const viewport = document.getElementById("viewport");
+    const canvasStage = document.getElementById("canvas-stage");
+    const treeRoot = document.getElementById("tree-root");
+    const legendContainer = document.getElementById("legend-container");
+    const clearHighlightBtn = document.getElementById("clear-highlight-btn");
+    const zoomReadout = document.getElementById("zoom-readout");
+    const statusToast = document.getElementById("status-toast");
+    const sidebar = document.getElementById("sidebar");
+    const mobileMenuBtn = document.getElementById("mobile-menu-btn");
+
+    /**
+     * =========================================================================
+     * 4. EXTERNAL BIOGRAPHY LOADER (`bios/<id>.json`)
+     *    - Fetches once per ruler and caches in `bioCache`.
+     *    - Falls back to `PREVIEW_FALLBACK_BIOS` ONLY if `fetch()` fails
+     *      (e.g., when previewing locally before uploading the `bios/` folder).
+     * =========================================================================
+     */
+    async function getBioText(rulerId) {
+      if (!bioCache[rulerId]) {
+        try {
+          const response = await fetch(`bios/${rulerId}.json`);
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status} fetching bios/${rulerId}.json`);
+          }
+          bioCache[rulerId] = await response.json();
+        } catch (err) {
+          // Optional fallback for live preview when bios/<id>.json files are not yet present
+          if (typeof PREVIEW_FALLBACK_BIOS !== "undefined" && PREVIEW_FALLBACK_BIOS[rulerId]) {
+            bioCache[rulerId] = PREVIEW_FALLBACK_BIOS[rulerId];
+          } else {
+            return "Description not available yet.";
+          }
+        }
+      }
+
+      const bioData = bioCache[rulerId];
+      return bioData[activeFilter] || bioData.default || "Description not available yet.";
+    }
+
+    /**
+     * =========================================================================
+     * 5. HELPER FUNCTIONS (COLORS, MONOGRAMS, TOAST)
+     * =========================================================================
+     */
+    function getNodeColor(ruler, filterMode) {
+      if (filterMode === "default") {
+        return COLOR_MAPS.default["Royal Lineage"];
+      }
+      const value = ruler[filterMode];
+      const map = COLOR_MAPS[filterMode] || {};
+      return map[value] || "#64748b";
+    }
+
+    function getMonogram(name) {
+      const parts = name.replace(/,/g, "").split(" ").filter(Boolean);
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    let toastTimer = null;
+    function showToast(message) {
+      statusToast.textContent = message;
+      statusToast.classList.remove("opacity-0", "translate-y-2");
+      statusToast.classList.add("opacity-100", "translate-y-0");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusToast.classList.add("opacity-0", "translate-y-2");
+        statusToast.classList.remove("opacity-100", "translate-y-0");
+      }, 2200);
+    }
+
+    /**
+     * =========================================================================
+     * 6. RECURSIVE PURE-CSS TREE BUILDER
+     * =========================================================================
+     */
+    function createRulerCard(ruler) {
+      const scene = document.createElement("div");
+      scene.className = "card-scene";
+      scene.dataset.id = ruler.id;
+      scene.dataset.religion = ruler.religion || "";
+      scene.dataset.country = ruler.country || "";
+
+      const color = getNodeColor(ruler, activeFilter);
+      scene.style.setProperty("--node-color", color);
+
+      const monogram = getMonogram(ruler.name);
+
+      scene.innerHTML = `
+        <div class="card" data-id="${ruler.id}">
+          <!-- FRONT FACE: Full portrait with name overlaid at bottom -->
+          <div class="card-face card-front">
+            <div class="portrait-box">
+              <!-- Inline SVG Royal Silhouette & Monogram Fallback -->
+              <div class="portrait-fallback" aria-hidden="true">
+                <svg width="78" height="78" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <!-- Subtle Crown -->
+                  <path d="M25 22L28 13L35 19L40 11L45 19L52 13L55 22H25Z" fill="#d4af37" fill-opacity="0.85"/>
+                  <!-- Royal Bust Silhouette -->
+                  <circle cx="40" cy="36" r="11" fill="#94a3b8" fill-opacity="0.35"/>
+                  <path d="M20 68C20 55.85 28.95 49 40 49C51.05 49 60 55.85 60 68" fill="#94a3b8" fill-opacity="0.3"/>
+                  <!-- Decorative Crest Ring -->
+                  <circle cx="40" cy="42" r="33" stroke="#d4af37" stroke-opacity="0.28" stroke-width="1.5" stroke-dasharray="3 3"/>
+                </svg>
+                <span class="font-regal text-xs tracking-widest text-amber-200/80 -mt-1">${monogram}</span>
+              </div>
+
+              <!-- Portrait Image (hides itself on error to reveal SVG fallback) -->
+              <img
+                class="portrait-img"
+                src="${ruler.image}"
+                alt="Portrait of ${ruler.name}"
+                loading="lazy"
+                onerror="this.style.display='none'"
+              />
+
+              <!-- Subtle Active Filter Tag Pill -->
+              <span class="front-filter-pill"></span>
+
+              <!-- Name & Reign Overlay -->
+              <div class="portrait-overlay">
+                <h3 class="portrait-name">${ruler.name}</h3>
+                <p class="portrait-reign">${ruler.reign}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- BACK FACE: Metadata + Filter-Aware Biography -->
+          <div class="card-face card-back">
+            <div class="border-b border-slate-200 pb-1.5 mb-2">
+              <h3 class="font-regal text-[12.5px] font-bold text-slate-900 leading-tight">
+                ${ruler.name}
+              </h3>
+              <p class="text-[10px] font-medium text-slate-500 mt-0.5">${ruler.reign}</p>
+              <p class="text-[10px] text-slate-600 mt-0.5 truncate" title="Spouse: ${ruler.spouse}">
+                <span class="font-semibold text-slate-700">Spouse:</span> ${ruler.spouse}
+              </p>
+            </div>
+
+            <span class="bio-lens-badge">${FILTER_BADGE_LABELS[activeFilter]}</span>
+            <div class="card-bio">Click to load biography...</div>
+          </div>
+        </div>
+      `;
+
+      // Prevent wheel scrolling inside a scrollable bio from zooming the main canvas
+      const bioEl = scene.querySelector(".card-bio");
+      bioEl.addEventListener(
+        "wheel",
+        (e) => {
+          if (bioEl.scrollHeight > bioEl.clientHeight) {
+            e.stopPropagation();
+          }
+        },
+        { passive: true }
+      );
+
+      // Flip card on clean click (ignore if user was dragging the canvas)
+      scene.addEventListener("click", async (e) => {
+        if (dragDistance > 6) return;
+        e.stopPropagation();
+
+        const cardEl = scene.querySelector(".card");
+        const isNowFlipped = cardEl.classList.toggle("is-flipped");
+
+        if (isNowFlipped) {
+          bioEl.textContent = "Loading...";
+          bioEl.textContent = await getBioText(ruler.id);
+        }
+      });
+
+      return scene;
+    }
+
+    function buildTreeList(node) {
+      const li = document.createElement("li");
+      li.appendChild(createRulerCard(node));
+
+      if (node.children && node.children.length > 0) {
+        const ul = document.createElement("ul");
+        node.children.forEach((child) => {
+          ul.appendChild(buildTreeList(child));
+        });
+        li.appendChild(ul);
+      }
+
+      return li;
+    }
+
+    function renderTree() {
+      treeRoot.innerHTML = "";
+      const rootUl = document.createElement("ul");
+      rootUl.appendChild(buildTreeList(royalData));
+      treeRoot.appendChild(rootUl);
+    }
+
+    /**
+     * =========================================================================
+     * 7. FILTER SWITCHING, LEGEND RENDERING & LIVE BIO REFRESH
+     * =========================================================================
+     */
+    async function setFilter(newFilter) {
+      activeFilter = newFilter;
+      highlightedValue = null;
+
+      // 1. Update sidebar filter button active states
+      document.querySelectorAll(".filter-btn").forEach((btn) => {
+        const isActive = btn.dataset.filter === activeFilter;
+        if (isActive) {
+          btn.classList.add("bg-amber-500/20", "border-amber-400/70", "text-amber-100");
+          btn.classList.remove("bg-slate-800/70", "border-slate-700/80", "text-slate-300", "hover:bg-slate-800");
+        } else {
+          btn.classList.remove("bg-amber-500/20", "border-amber-400/70", "text-amber-100");
+          btn.classList.add("bg-slate-800/70", "border-slate-700/80", "text-slate-300", "hover:bg-slate-800");
+        }
+      });
+
+      // 2. Update every card's border color, front filter pill, and back lens badge
+      const allScenes = document.querySelectorAll(".card-scene");
+      allScenes.forEach((scene) => {
+        scene.classList.remove("is-dimmed", "is-highlighted");
+
+        const rulerMeta = {
+          religion: scene.dataset.religion,
+          country: scene.dataset.country
+        };
+        const newColor = getNodeColor(rulerMeta, activeFilter);
+        scene.style.setProperty("--node-color", newColor);
+
+        // Update front filter pill
+        const frontPill = scene.querySelector(".front-filter-pill");
+        if (activeFilter === "default") {
+          frontPill.classList.remove("is-visible");
+          frontPill.textContent = "";
+        } else {
+          frontPill.textContent = rulerMeta[activeFilter] || "";
+          frontPill.classList.add("is-visible");
+        }
+
+        // Update back lens badge
+        const lensBadge = scene.querySelector(".bio-lens-badge");
+        lensBadge.textContent = FILTER_BADGE_LABELS[activeFilter];
+      });
+
+      // 3. Re-render dynamic color legend
+      renderLegend();
+
+      // 4. Refresh `.card-bio` text of every currently flipped card in real time
+      const openCards = document.querySelectorAll(".card.is-flipped");
+      if (openCards.length > 0) {
+        await Promise.all(
+          Array.from(openCards).map(async (cardEl) => {
+            const bioBox = cardEl.querySelector(".card-bio");
+            bioBox.textContent = await getBioText(cardEl.dataset.id);
+          })
+        );
+      }
+    }
+
+    function renderLegend() {
+      legendContainer.innerHTML = "";
+      clearHighlightBtn.classList.toggle("hidden", !highlightedValue);
+
+      const currentMap = COLOR_MAPS[activeFilter] || {};
+      const entries = Object.entries(currentMap);
+
+      entries.forEach(([label, color]) => {
+        const isSelected = highlightedValue === label;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium border transition ${
+          isSelected
+            ? "bg-slate-800 border-amber-400 text-amber-100 shadow-sm"
+            : "bg-slate-800/40 border-slate-800 text-slate-300 hover:bg-slate-800/80 hover:border-slate-700"
+        }`;
+
+        btn.innerHTML = `
+          <span class="flex items-center gap-2.5 truncate">
+            <span class="w-3.5 h-3.5 rounded-full shrink-0 border border-white/30" style="background-color: ${color};"></span>
+            <span class="truncate">${label}</span>
+          </span>
+          <span class="text-[10px] ${isSelected ? "text-amber-300" : "text-slate-500"}">
+            ${isSelected ? "Active" : "Focus"}
+          </span>
+        `;
+
+        btn.addEventListener("click", () => {
+          if (activeFilter === "default") {
+            showToast("Switch to Religion or Country to filter by category.");
+            return;
+          }
+          toggleLegendHighlight(label);
+        });
+
+        legendContainer.appendChild(btn);
+      });
+    }
+
+    function toggleLegendHighlight(categoryLabel) {
+      // Clicking the active category again clears the highlight
+      highlightedValue = highlightedValue === categoryLabel ? null : categoryLabel;
+
+      document.querySelectorAll(".card-scene").forEach((scene) => {
+        if (!highlightedValue) {
+          scene.classList.remove("is-dimmed", "is-highlighted");
+          return;
+        }
+        const matches = scene.dataset[activeFilter] === highlightedValue;
+        scene.classList.toggle("is-highlighted", matches);
+        scene.classList.toggle("is-dimmed", !matches);
+      });
+
+      renderLegend();
+    }
+
+    /**
+     * =========================================================================
+     * 8. INTERACTIVE PAN & ZOOM VIEWPORT
+     * =========================================================================
+     */
+    function applyTransform() {
+      canvasStage.style.transform = `translate(${translateX}px, ${translateY}px) scale(${scale})`;
+      zoomReadout.textContent = `${Math.round(scale * 100)}%`;
+    }
+
+    function resetView() {
+      const vpRect = viewport.getBoundingClientRect();
+      const treeWidth = treeRoot.scrollWidth || 900;
+      const treeHeight = treeRoot.scrollHeight || 650;
+
+      // Fit tree comfortably inside the viewport while capping initial scale at 1.0
+      const fitScaleX = (vpRect.width - 48) / treeWidth;
+      const fitScaleY = (vpRect.height - 48) / treeHeight;
+      scale = Math.min(1, Math.max(0.45, Math.min(fitScaleX, fitScaleY)));
+
+      translateX = (vpRect.width - treeWidth * scale) / 2;
+      translateY = Math.max(20, (vpRect.height - treeHeight * scale) / 2);
+
+      applyTransform();
+    }
+
+    function zoomBy(factor, clientX = null, clientY = null) {
+      const vpRect = viewport.getBoundingClientRect();
+      const focalX = clientX !== null ? clientX - vpRect.left : vpRect.width / 2;
+      const focalY = clientY !== null ? clientY - vpRect.top : vpRect.height / 2;
+
+      const prevScale = scale;
+      scale = Math.min(1.8, Math.max(0.35, scale * factor));
+
+      // Keep the point under the cursor fixed during zoom
+      const ratio = scale / prevScale;
+      translateX = focalX - (focalX - translateX) * ratio;
+      translateY = focalY - (focalY - translateY) * ratio;
+
+      applyTransform();
+    }
+
+    // Pointer Events for unified mouse & touch panning
+    viewport.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      isPointerDown = true;
+      isDragging = false;
+      dragDistance = 0;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      originTranslateX = translateX;
+      originTranslateY = translateY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isPointerDown) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      dragDistance = Math.hypot(dx, dy);
+
+      if (dragDistance > 6) {
+        isDragging = true;
+        viewport.classList.add("is-dragging");
+        translateX = originTranslateX + dx;
+        translateY = originTranslateY + dy;
+        applyTransform();
+      }
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      viewport.classList.remove("is-dragging");
+      // Reset dragDistance shortly after click event fires so next tap works cleanly
+      setTimeout(() => {
+        isDragging = false;
+        dragDistance = 0;
+      }, 20);
+    });
+
+    // Smooth scroll-wheel zooming centered on the cursor
+    viewport.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+        zoomBy(zoomFactor, e.clientX, e.clientY);
+      },
+      { passive: false }
+    );
+
+    /**
+     * =========================================================================
+     * 9. SIDEBAR BUTTON LISTENERS
+     * =========================================================================
+     */
+    document.querySelectorAll(".filter-btn").forEach((btn) => {
+      btn.addEventListener("click", () => setFilter(btn.dataset.filter));
+    });
+
+    clearHighlightBtn.addEventListener("click", () => {
+      highlightedValue = null;
+      document.querySelectorAll(".card-scene").forEach((s) => {
+        s.classList.remove("is-dimmed", "is-highlighted");
+      });
+      renderLegend();
+    });
+
+    document.getElementById("zoom-in-btn").addEventListener("click", () => zoomBy(1.18));
+    document.getElementById("zoom-out-btn").addEventListener("click", () => zoomBy(0.85));
+    document.getElementById("reset-view-btn").addEventListener("click", () => {
+      resetView();
+      showToast("View centered");
+    });
+
+    document.getElementById("flip-all-back-btn").addEventListener("click", () => {
+      const flipped = document.querySelectorAll(".card.is-flipped");
+      flipped.forEach((c) => c.classList.remove("is-flipped"));
+      showToast(flipped.length ? "All cards flipped back" : "No cards were open");
+    });
+
+    mobileMenuBtn.addEventListener("click", () => {
+      sidebar.classList.toggle("hidden");
+      sidebar.classList.toggle("flex");
+    });
+
+    /**
+     * =========================================================================
+     * 10. OPTIONAL PREVIEW FALLBACK BIOS
+     *     ONLY used inside the `catch` block of `getBioText()` if `bios/<id>.json`
+     *     cannot be fetched yet. Once you upload your `bios/` folder to GitHub Pages,
+     *     your real JSON files automatically take priority over this dictionary.
+     * =========================================================================
+     */
+    const PREVIEW_FALLBACK_BIOS = {
+      "henry-vii": {
+        default: "Founder of the Tudor dynasty who ended the Wars of the Roses at Bosworth Field and restored royal finances.",
+        religion: "Remained a devout Roman Catholic throughout his reign, strengthening diplomatic ties with Rome and Catholic Spain.",
+        country: "Consolidated the English crown and arranged the marriage of his daughter Margaret to Scotland's King James IV."
+      },
+      "henry-viii": {
+        default: "Best known for his six marriages and sweeping political centralization that reshaped the English monarchy.",
+        religion: "Broke with the Roman Catholic Church in 1534, establishing himself as Supreme Head of the Church of England.",
+        country: "United Wales legally with England through the Laws in Wales Acts and claimed the title King of Ireland."
+      },
+      "edward-vi": {
+        default: "Crowned at age nine, Edward ruled under regency councils until his early death at fifteen.",
+        religion: "Advanced rigorous Protestant reforms, introducing the Book of Common Prayer and abolishing clerical celibacy.",
+        country: "Attempted to secure an English-Scottish alliance through war and named Lady Jane Grey his heir to protect England."
+      },
+      "mary-i": {
+        default: "England's first regnant queen, whose brief five-year reign was marked by dynastic marriage and intense opposition.",
+        religion: "Restored Roman Catholicism and papal authority in England, executing nearly 300 Protestant dissenters.",
+        country: "Married Philip II of Spain, drawing England into continental Habsburg wars and losing Calais, England's last French foothold."
+      },
+      "elizabeth-i": {
+        default: "Presided over a 44-year golden age of maritime expansion, Renaissance literature, and political stability.",
+        religion: "Forged the Elizabethan Religious Settlement, re-establishing a moderate Anglican Church as a middle way.",
+        country: "Defended England against the 1588 Spanish Armada and expanded English influence across Ireland and the Atlantic."
+      },
+      "margaret-tudor": {
+        default: "Eldest daughter of Henry VII whose marriage linked the Tudor and Stuart houses, paving the way for union.",
+        religion: "Lived and died within the Catholic tradition prior to the Scottish Reformation, supporting traditional religious institutions.",
+        country: "Served as Queen Consort and later Regent of Scotland, bridging English Tudor bloodlines with the Scottish throne."
+      },
+      "james-v": {
+        default: "Became King of Scots as an infant and struggled against noble factions before asserting strong personal rule.",
+        religion: "Upheld Roman Catholicism in Scotland and resisted pressure from his uncle Henry VIII to break with Rome.",
+        country: "Renewed the Auld Alliance with France through two French marriages, defending Scottish independence from England."
+      },
+      "mary-queen-of-scots": {
+        default: "Inheriting the Scottish throne at six days old, she faced rebellion, forced abdication, and 19 years of English captivity.",
+        religion: "A committed Catholic monarch ruling an increasingly Protestant Scotland, making her a focal point for Catholic plots.",
+        country: "Briefly Queen Consort of France before returning to Scotland; her claim to the English throne led to her execution in 1587."
+      },
+      "james-vi-and-i": {
+        default: "First monarch to rule both Scotland and England simultaneously, patron of the arts and political theory.",
+        religion: "Raised Scottish Presbyterian and later head of the Church of England; commissioned the King James Version of the Bible.",
+        country: "Achieved the 1603 Union of the Crowns, uniting England, Scotland, and Ireland under a single Stuart sovereign."
+      }
+    };
+
+    /**
+     * =========================================================================
+     * 11. INITIALIZE APPLICATION ON LOAD
+     * =========================================================================
+     */
+    window.addEventListener("load", () => {
+      renderTree();
+      setFilter("default");
+      resetView();
+    });
+
+    window.addEventListener("resize", () => {
+      // Keep tree comfortably positioned if viewport resizes dramatically
+      applyTransform();
+    });
+  </script>
+</body>
+</html>
