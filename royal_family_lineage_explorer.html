@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Royal Lineage Explorer — History Project</title>
+
+  <!-- Tailwind CSS for responsive layout & UI utilities -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Playfair Display (editorial serif) & Inter (clean UI sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --parchment-bg: #f6f1e5;
+      --parchment-grid: rgba(139, 115, 85, 0.12);
+      --line-color: #9e8f77;
+      --sidebar-bg: #151c2c;
+      --gold-accent: #c9a25f;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--parchment-bg);
+      color: #1f2937;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .font-serif-display {
+      font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+    }
+
+    /* Subtle historical parchment canvas with fine linen/grid dots */
+    .parchment-canvas {
+      background-color: var(--parchment-bg);
+      background-image:
+        radial-gradient(var(--parchment-grid) 1.25px, transparent 1.25px),
+        radial-gradient(rgba(180, 155, 115, 0.08) 1px, transparent 1px);
+      background-size: 28px 28px;
+      background-position: 0 0, 14px 14px;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .parchment-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* =========================================================
+       PURE CSS HIERARCHICAL TREE CONNECTORS
+       ========================================================= */
+    .tree ul {
+      padding-top: 32px;
+      position: relative;
+      display: flex;
+      justify-content: center;
+      margin: 0;
+      padding-left: 0;
+    }
+
+    .tree > ul {
+      padding-top: 0;
+    }
+
+    .tree li {
+      list-style-type: none;
+      position: relative;
+      padding: 32px 14px 0 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .tree > ul > li {
+      padding-top: 0;
+    }
+
+    /* Horizontal & vertical lines connecting siblings */
+    .tree li::before,
+    .tree li::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 50%;
+      border-top: 2px solid var(--line-color);
+      width: 50%;
+      height: 32px;
+      pointer-events: none;
+    }
+
+    .tree li::after {
+      right: auto;
+      left: 50%;
+      border-left: 2px solid var(--line-color);
+    }
+
+    /* Remove connectors from single children */
+    .tree li:only-child::after,
+    .tree li:only-child::before {
+      display: none;
+    }
+
+    .tree li:only-child {
+      padding-top: 0;
+    }
+
+    /* Remove left connector from first child and right connector from last child */
+    .tree li:first-child::before,
+    .tree li:last-child::after {
+      border: 0 none;
+    }
+
+    /* Add vertical connector back to last child and round corners */
+    .tree li:last-child::before {
+      border-right: 2px solid var(--line-color);
+      border-radius: 0 8px 0 0;
+    }
+
+    .tree li:first-child::after {
+      border-radius: 8px 0 0 0;
+    }
+
+    /* Downward connector from parent node to children row */
+    .tree ul ul::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      border-left: 2px solid var(--line-color);
+      width: 0;
+      height: 32px;
+      pointer-events: none;
+    }
+
+    /* =========================================================
+       3D FLIPPING RULER CARDS
+       ========================================================= */
+    .ruler-card {
+      width: 192px;
+      height: 268px;
+      perspective: 1100px;
+      cursor: pointer;
+      transition: opacity 0.35s ease, transform 0.35s ease, filter 0.35s ease;
+      position: relative;
+      z-index: 2;
+    }
+
+    .ruler-card:hover {
+      transform: translateY(-3px);
+    }
+
+    /* Dimmed & highlighted states controlled by Legend clicks */
+    .ruler-card.is-dimmed {
+      opacity: 0.24;
+      filter: grayscale(40%);
+    }
+
+    .ruler-card.is-highlighted .card-face {
+      box-shadow: 0 0 0 3px var(--node-color, #c9a25f), 0 14px 28px -6px rgba(15, 23, 42, 0.22);
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.62s cubic-bezier(0.23, 1, 0.32, 1);
+      transform-style: preserve-3d;
+    }
+
+    .ruler-card.is-flipped .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 12px;
+      background: #fffdf9;
+      border: 2px solid var(--node-color, #d6cbb9);
+      box-shadow: 0 8px 20px -4px rgba(30, 25, 18, 0.12), 0 2px 6px -1px rgba(30, 25, 18, 0.06);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .card-accent-bar {
+      height: 7px;
+      width: 100%;
+      background-color: var(--node-color, #8b7b65);
+      transition: background-color 0.35s ease;
+      flex-shrink: 0;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+      background: #fcfaf4;
+    }
+
+    /* Custom subtle scrollbar for longer biographies */
+    .bio-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .bio-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .bio-scroll::-webkit-scrollbar-thumb {
+      background: #d4c8b4;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col md:flex-row">
+
+  <!-- Mobile Top Header (visible only on small screens) -->
+  <header class="md:hidden flex items-center justify-between px-4 py-3 bg-[#151c2c] text-white shadow-md z-30">
+    <div>
+      <h1 class="font-serif-display text-lg tracking-wide text-[#f3e5c8]">Royal Lineage</h1>
+      <p class="text-[11px] text-slate-400">Tudor &amp; Early Stuart Succession</p>
+    </div>
+    <button
+      id="mobileMenuBtn"
+      type="button"
+      class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-[#f3e5c8] border border-slate-700 transition"
+    >
+      Filters &amp; Legend
+    </button>
+  </header>
+
+  <!-- Sidebar Overlay Backdrop (mobile) -->
+  <div id="sidebarBackdrop" class="fixed inset-0 bg-black/50 z-30 hidden md:hidden"></div>
+
+  <!-- =========================================================
+       LEFT SIDEBAR: FILTERS, LEGEND & INSTRUCTIONS
+       ========================================================= -->
+  <aside
+    id="sidebar"
+    class="fixed md:static inset-y-0 left-0 z-40 w-80 max-w-[85vw] bg-[#151c2c] text-slate-100 flex flex-col justify-between shadow-2xl transform -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out border-r border-slate-800/80"
+  >
+    <div class="p-6 overflow-y-auto flex-1">
+      <!-- Title & Close Button (mobile) -->
+      <div class="flex items-start justify-between mb-6 pb-5 border-b border-slate-800">
+        <div>
+          <span class="inline-block text-[10px] font-semibold uppercase tracking-[0.2em] text-[#c9a25f] mb-1">
+            History Class Project
+          </span>
+          <h1 class="font-serif-display text-2xl font-bold text-[#faf4e8] leading-tight">
+            Royal Lineage
+          </h1>
+          <p class="text-xs text-slate-400 mt-1">
+            Tudor to Early Stuart Succession (1485–1649)
+          </p>
+        </div>
+        <button
+          id="closeSidebarBtn"
+          type="button"
+          class="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
+          aria-label="Close sidebar"
+        >
+          ✕
+        </button>
+      </div>
+
+      <!-- Color-Coding Filter Controls -->
+      <div class="mb-7">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+          Color-Code Rulers By
+        </h2>
+        <div class="space-y-2" role="radiogroup" aria-label="Color filter">
+          <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 cursor-pointer transition">
+            <input type="radio" name="colorFilter" value="none" checked class="accent-[#c9a25f] w-4 h-4" />
+            <div>
+              <div class="text-sm font-medium text-slate-100">Default (None)</div>
+              <div class="text-[11px] text-slate-400">Classic neutral parchment styling</div>
+            </div>
+          </label>
+
+          <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 cursor-pointer transition">
+            <input type="radio" name="colorFilter" value="religion" class="accent-[#c9a25f] w-4 h-4" />
+            <div>
+              <div class="text-sm font-medium text-slate-100">Religion</div>
+              <div class="text-[11px] text-slate-400">Catholic, Anglican, Presbyterian</div>
+            </div>
+          </label>
+
+          <label class="flex items-center gap-3 p-3 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 cursor-pointer transition">
+            <input type="radio" name="colorFilter" value="country" class="accent-[#c9a25f] w-4 h-4" />
+            <div>
+              <div class="text-sm font-medium text-slate-100">Realm / Country</div>
+              <div class="text-[11px] text-slate-400">England, Scotland, Union of Crowns</div>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- Dynamic Interactive Legend -->
+      <div id="legendSection" class="hidden">
+        <div class="flex items-center justify-between mb-3">
+          <h2 id="legendTitle" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Legend
+          </h2>
+          <button
+            id="showAllBtn"
+            type="button"
+            class="hidden text-[11px] font-medium text-[#c9a25f] hover:text-[#e5c485] underline underline-offset-2 transition"
+          >
+            Show All
+          </button>
+        </div>
+
+        <p class="text-[11px] text-slate-400 mb-3">
+          Click a category below to highlight matching rulers.
+        </p>
+
+        <div id="legendList" class="space-y-2">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Instruction Note -->
+    <div class="p-4 bg-[#101624] border-t border-slate-800/90 text-[11px] text-slate-400 leading-relaxed text-center">
+      <span class="text-[#c9a25f] font-medium">Tip:</span>
+      Click any ruler to flip &bull; Drag canvas to pan &bull; Scroll to zoom
+    </div>
+  </aside>
+
+  <!-- =========================================================
+       MAIN INTERACTIVE CANVAS VIEWPORT
+       ========================================================= -->
+  <main id="viewport" class="parchment-canvas flex-1 relative overflow-hidden">
+    <!-- Transformable Tree Container -->
+    <div id="treeStage" class="origin-top-left will-change-transform inline-block p-16">
+      <div id="treeContainer" class="tree">
+        <!-- Rendered dynamically from royalData -->
+      </div>
+    </div>
+
+    <!-- Floating Zoom Controls -->
+    <div class="fixed md:absolute bottom-5 right-5 z-20 flex items-center gap-1.5 bg-[#151c2c]/95 text-slate-100 p-1.5 rounded-xl shadow-xl border border-slate-700/80 backdrop-blur-sm">
+      <button
+        id="zoomOutBtn"
+        type="button"
+        title="Zoom Out"
+        class="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-slate-700/80 text-lg font-semibold transition"
+        aria-label="Zoom out"
+      >
+        −
+      </button>
+      <span id="zoomReadout" class="text-xs font-mono text-slate-300 w-12 text-center">100%</span>
+      <button
+        id="zoomInBtn"
+        type="button"
+        title="Zoom In"
+        class="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-slate-700/80 text-lg font-semibold transition"
+        aria-label="Zoom in"
+      >
+        +
+      </button>
+      <div class="w-px h-5 bg-slate-700 mx-0.5"></div>
+      <button
+        id="resetViewBtn"
+        type="button"
+        title="Reset View"
+        class="px-3 h-9 flex items-center justify-center rounded-lg bg-[#c9a25f]/15 hover:bg-[#c9a25f]/25 text-[#f3e5c8] text-xs font-medium transition"
+      >
+        Reset View
+      </button>
+    </div>
+  </main>
+
+  <script>
+    /* =========================================================================
+       1. ROYAL FAMILY DATA (EDIT THIS SECTION FOR YOUR HISTORY PROJECT)
+       =========================================================================
+       - To use your own portraits, place image files in an `images/` folder
+         next to this HTML file and set `image: "images/henry-vii.jpg"`.
+       - If `image` is empty or the file isn't found, a stylized royal portrait
+         silhouette will automatically appear as a fallback.
+       - Add or remove rulers by nesting objects inside `children: [ ... ]`.
+    */
+    const royalData = {
+      id: "henry-vii",
+      name: "Henry VII",
+      title: "King of England",
+      reign: "1485 – 1509",
+      spouse: "Elizabeth of York",
+      religion: "Catholic",
+      country: "England",
+      gender: "male",
+      image: "", // e.g., "images/henry-vii.jpg"
+      bio: "Founder of the Tudor dynasty. Defeated Richard III at Bosworth Field, ending the Wars of the Roses and stabilizing royal finances.",
+      children: [
+        {
+          id: "henry-viii",
+          name: "Henry VIII",
+          title: "King of England",
+          reign: "1509 – 1547",
+          spouse: "Six wives (incl. Catherine of Aragon, Anne Boleyn)",
+          religion: "Anglican",
+          country: "England",
+          gender: "male",
+          image: "", // e.g., "images/henry-viii.jpg"
+          bio: "Initiated the English Reformation by breaking with the Catholic Church to annul his first marriage, establishing the Church of England.",
+          children: [
+            {
+              id: "edward-vi",
+              name: "Edward VI",
+              title: "King of England",
+              reign: "1547 – 1553",
+              spouse: "Unmarried",
+              religion: "Anglican",
+              country: "England",
+              gender: "male",
+              image: "",
+              bio: "Crowned at age nine. Under his regency councils, Protestantism was firmly established through the Book of Common Prayer.",
+              children: []
+            },
+            {
+              id: "mary-i",
+              name: "Mary I",
+              title: "Queen of England",
+              reign: "1553 – 1558",
+              spouse: "Philip II of Spain",
+              religion: "Catholic",
+              country: "England",
+              gender: "female",
+              image: "",
+              bio: "England's first reigning queen. Attempted to restore Roman Catholicism and reverse her father's and brother's religious reforms.",
+              children: []
+            },
+            {
+              id: "elizabeth-i",
+              name: "Elizabeth I",
+              title: "Queen of England",
+              reign: "1558 – 1603",
+              spouse: "Unmarried ('The Virgin Queen')",
+              religion: "Anglican",
+              country: "England",
+              gender: "female",
+              image: "",
+              bio: "Last Tudor monarch. Oversaw the Elizabethan Religious Settlement, the defeat of the Spanish Armada (1588), and a golden age of literature.",
+              children: []
+            }
+          ]
+        },
+        {
+          id: "margaret-tudor",
+          name: "Margaret Tudor",
+          title: "Queen Consort of Scotland",
+          reign: "Consort 1503 – 1513",
+          spouse: "James IV of Scotland",
+          religion: "Catholic",
+          country: "Scotland",
+          gender: "female",
+          image: "",
+          bio: "Elder daughter of Henry VII. Her marriage to James IV united the Tudor and Stuart bloodlines, ultimately leading to the Union of the Crowns.",
+          children: [
+            {
+              id: "james-v",
+              name: "James V",
+              title: "King of Scots",
+              reign: "1513 – 1542",
+              spouse: "Mary of Guise",
+              religion: "Catholic",
+              country: "Scotland",
+              gender: "male",
+              image: "",
+              bio: "Strengthened Scotland's 'Auld Alliance' with France and resisted his uncle Henry VIII's push to break with Rome.",
+              children: [
+                {
+                  id: "mary-queen-of-scots",
+                  name: "Mary, Queen of Scots",
+                  title: "Queen of Scots",
+                  reign: "1542 – 1567",
+                  spouse: "Francis II of France; Lord Darnley",
+                  religion: "Catholic",
+                  country: "Scotland",
+                  gender: "female",
+                  image: "",
+                  bio: "Became queen at six days old. Forced to abdicate in favor of her infant son, she fled to England where Elizabeth I held her captive.",
+                  children: [
+                    {
+                      id: "james-vi-i",
+                      name: "James VI & I",
+                      title: "King of Scotland & England",
+                      reign: "1567 / 1603 – 1625",
+                      spouse: "Anne of Denmark",
+                      religion: "Presbyterian",
+                      country: "England & Scotland",
+                      gender: "male",
+                      image: "",
+                      bio: "First monarch to rule both Scotland and England (Union of the Crowns, 1603). Sponsored the King James Bible and advocated Divine Right.",
+                      children: [
+                        {
+                          id: "charles-i",
+                          name: "Charles I",
+                          title: "King of England & Scotland",
+                          reign: "1625 – 1649",
+                          spouse: "Henrietta Maria of France",
+                          religion: "Anglican",
+                          country: "England & Scotland",
+                          gender: "male",
+                          image: "",
+                          bio: "Clashed repeatedly with Parliament over taxation and religious policy, sparking the English Civil War and leading to his execution in 1649.",
+                          children: []
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    };
+
+    /* =========================================================================
+       2. COLOR PALETTES FOR SIDEBAR FILTERS
+       ========================================================================= */
+    const COLOR_MAPS = {
+      religion: {
+        "Catholic": "#c26d27",      // Warm Ochre / Amber
+        "Anglican": "#2b5ea7",      // Royal Cobalt Blue
+        "Presbyterian": "#2f7d57"   // Deep Emerald Green
+      },
+      country: {
+        "England": "#b83232",            // Tudor Crimson
+        "Scotland": "#2563a6",           // Saltire Blue
+        "England & Scotland": "#6d3fa0"  // Imperial Purple
+      }
+    };
+
+    const DEFAULT_NODE_COLOR = "#9e8f77";
+
+    /* =========================================================================
+       3. APPLICATION STATE
+       ========================================================================= */
+    const state = {
+      activeFilter: "none",     // "none" | "religion" | "country"
+      selectedCategory: null,   // e.g. "Catholic" or null
+      scale: 0.9,
+      translateX: 0,
+      translateY: 0,
+      isDragging: false,
+      hasDragged: false,
+      startX: 0,
+      startY: 0
+    };
+
+    // DOM References
+    const viewport = document.getElementById("viewport");
+    const treeStage = document.getElementById("treeStage");
+    const treeContainer = document.getElementById("treeContainer");
+    const zoomReadout = document.getElementById("zoomReadout");
+    const legendSection = document.getElementById("legendSection");
+    const legendTitle = document.getElementById("legendTitle");
+    const legendList = document.getElementById("legendList");
+    const showAllBtn = document.getElementById("showAllBtn");
+
+    /* =========================================================================
+       4. STYLIZED INLINE SVG PORTRAIT FALLBACK
+       ========================================================================= */
+    function createPortraitFallbackSVG(gender = "male") {
+      // Crisp, regal silhouette with crown on a warm sepia medallion
+      const isFemale = gender === "female";
+      return `
+        <svg viewBox="0 0 120 120" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <radialGradient id="sepiaBg" cx="50%" cy="40%" r="65%">
+              <stop offset="0%" stop-color="#f3ead8"/>
+              <stop offset="100%" stop-color="#dfd1b6"/>
+            </radialGradient>
+          </defs>
+          <rect width="120" height="120" fill="url(#sepiaBg)"/>
+          <!-- Subtle decorative inner frame -->
+          <circle cx="60" cy="60" r="50" fill="none" stroke="#c5b293" stroke-width="1" stroke-dasharray="3 3"/>
+          <!-- Crown -->
+          <path d="M44 33 L48 21 L55 28 L60 18 L65 28 L72 21 L76 33 Z" fill="#c9a25f" stroke="#8a6b32" stroke-width="1.2" stroke-linejoin="round"/>
+          <rect x="44" y="33" width="32" height="4" rx="1.5" fill="#b38c46"/>
+          <!-- Head & Shoulders Silhouette -->
+          ${isFemale ? `
+            <path d="M43 56 C43 44 50 39 60 39 C70 39 77 44 77 56 C77 65 73 72 60 72 C47 72 43 65 43 56 Z" fill="#4b4237"/>
+            <ellipse cx="60" cy="56" rx="13" ry="15" fill="#5c5144"/>
+            <!-- Elizabethan Ruff Collar -->
+            <path d="M38 82 Q60 94 82 82 L88 112 L32 112 Z" fill="#4b4237"/>
+            <path d="M44 78 Q60 88 76 78" fill="none" stroke="#efe5d1" stroke-width="4" stroke-linecap="round"/>
+          ` : `
+            <ellipse cx="60" cy="56" rx="13.5" ry="15.5" fill="#4b4237"/>
+            <!-- Royal Mantle Shoulders -->
+            <path d="M30 112 C32 86 44 78 60 78 C76 78 88 86 90 112 Z" fill="#4b4237"/>
+            <path d="M48 79 L60 92 L72 79" fill="none" stroke="#c9a25f" stroke-width="2.5" stroke-linejoin="round"/>
+          `}
+        </svg>
+      `;
+    }
+
+    /* =========================================================================
+       5. RENDER TREE FROM NESTED JSON
+       ========================================================================= */
+    function buildTreeNode(ruler) {
+      const li = document.createElement("li");
+
+      // Card Wrapper
+      const card = document.createElement("div");
+      card.className = "ruler-card";
+      card.dataset.id = ruler.id;
+      card.dataset.religion = ruler.religion;
+      card.dataset.country = ruler.country;
+      card.style.setProperty("--node-color", DEFAULT_NODE_COLOR);
+
+      // Portrait HTML: uses <img> if provided, with automatic fallback to SVG
+      const hasImage = ruler.image && ruler.image.trim() !== "";
+      const portraitHTML = hasImage
+        ? `
+          <img
+            src="${ruler.image}"
+            alt="Portrait of ${ruler.name}"
+            class="w-full h-full object-cover"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+          />
+          <div class="hidden w-full h-full items-center justify-center">
+            ${createPortraitFallbackSVG(ruler.gender)}
+          </div>
+        `
+        : `
+          <div class="w-full h-full flex items-center justify-center">
+            ${createPortraitFallbackSVG(ruler.gender)}
+          </div>
+        `;
+
+      card.innerHTML = `
+        <div class="card-inner">
+          <!-- FRONT FACE -->
+          <div class="card-face card-front">
+            <div class="card-accent-bar"></div>
+            <div class="p-3 flex flex-col items-center flex-1 justify-between">
+              <div class="w-28 h-28 rounded-full overflow-hidden border-2 border-[#e2d7c3] shadow-inner bg-[#efe7d6] mt-1">
+                ${portraitHTML}
+              </div>
+
+              <div class="text-center mt-2">
+                <h3 class="font-serif-display font-bold text-[15px] text-slate-900 leading-snug">
+                  ${ruler.name}
+                </h3>
+                <p class="text-[11px] font-medium text-slate-500 mt-0.5">
+                  ${ruler.reign}
+                </p>
+              </div>
+
+              <div class="w-full flex items-center justify-between pt-2 mt-1 border-t border-[#ede5d5] text-[10px] text-slate-400">
+                <span class="truncate max-w-[125px]">${ruler.title}</span>
+                <span class="inline-flex items-center gap-0.5 text-[#9a7b45] font-medium" title="Click to flip">
+                  <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  Flip
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- BACK FACE -->
+          <div class="card-face card-back text-left">
+            <div class="card-accent-bar"></div>
+            <div class="p-3.5 flex flex-col flex-1 overflow-hidden">
+              <div class="flex items-center justify-between mb-1.5">
+                <h3 class="font-serif-display font-bold text-sm text-slate-900 truncate">
+                  ${ruler.name}
+                </h3>
+                <span class="text-[10px] text-[#9a7b45] font-medium flex-shrink-0 ml-1">↩ Back</span>
+              </div>
+
+              <p class="text-[11.5px] leading-relaxed text-slate-700 overflow-y-auto bio-scroll flex-1 pr-1">
+                ${ruler.bio}
+              </p>
+
+              <div class="mt-2 pt-2 border-t border-[#e8dfc8] space-y-1 text-[10.5px]">
+                <div class="text-slate-600 truncate" title="${ruler.spouse}">
+                  <span class="font-semibold text-slate-800">Spouse:</span> ${ruler.spouse}
+                </div>
+                <div class="flex flex-wrap gap-1 pt-0.5">
+                  <span class="px-1.5 py-0.5 rounded bg-[#efe8d8] text-slate-700 font-medium text-[10px]">
+                    ${ruler.country}
+                  </span>
+                  <span class="px-1.5 py-0.5 rounded bg-[#efe8d8] text-slate-700 font-medium text-[10px]">
+                    ${ruler.religion}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Flip card on click ONLY if the user wasn't dragging the canvas
+      card.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (state.hasDragged) return;
+        card.classList.toggle("is-flipped");
+      });
+
+      li.appendChild(card);
+
+      // Recursively render children if any exist
+      if (ruler.children && ruler.children.length > 0) {
+        const ul = document.createElement("ul");
+        ruler.children.forEach((child) => {
+          ul.appendChild(buildTreeNode(child));
+        });
+        li.appendChild(ul);
+      }
+
+      return li;
+    }
+
+    function renderTree() {
+      treeContainer.innerHTML = "";
+      const rootUl = document.createElement("ul");
+      rootUl.appendChild(buildTreeNode(royalData));
+      treeContainer.appendChild(rootUl);
+    }
+
+    /* =========================================================================
+       6. FILTERING, COLOR-CODING & INTERACTIVE LEGEND
+       ========================================================================= */
+    function applyFilterAndLegend() {
+      const cards = document.querySelectorAll(".ruler-card");
+      const filter = state.activeFilter;
+      const selected = state.selectedCategory;
+
+      // Update each card's color & opacity
+      cards.forEach((card) => {
+        let color = DEFAULT_NODE_COLOR;
+
+        if (filter !== "none") {
+          const val = card.dataset[filter];
+          color = (COLOR_MAPS[filter] && COLOR_MAPS[filter][val]) || DEFAULT_NODE_COLOR;
+        }
+
+        card.style.setProperty("--node-color", color);
+
+        // Handle legend highlight/dimming
+        if (filter !== "none" && selected) {
+          const isMatch = card.dataset[filter] === selected;
+          card.classList.toggle("is-dimmed", !isMatch);
+          card.classList.toggle("is-highlighted", isMatch);
+        } else {
+          card.classList.remove("is-dimmed", "is-highlighted");
+        }
+      });
+
+      // Render Legend UI
+      if (filter === "none") {
+        legendSection.classList.add("hidden");
+        return;
+      }
+
+      legendSection.classList.remove("hidden");
+      legendTitle.textContent = filter === "religion" ? "Religion Legend" : "Realm / Country Legend";
+      showAllBtn.classList.toggle("hidden", !selected);
+
+      legendList.innerHTML = "";
+      Object.entries(COLOR_MAPS[filter]).forEach(([label, hex]) => {
+        const isActive = selected === label;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left text-xs font-medium transition border ${
+          isActive
+            ? "bg-slate-800 border-[#c9a25f] text-white shadow-md"
+            : "bg-slate-800/40 border-slate-700/50 text-slate-300 hover:bg-slate-800/80"
+        }`;
+
+        btn.innerHTML = `
+          <span class="flex items-center gap-2.5">
+            <span class="w-3.5 h-3.5 rounded-full flex-shrink-0 shadow-sm" style="background-color: ${hex};"></span>
+            <span>${label}</span>
+          </span>
+          <span class="text-[10px] ${isActive ? "text-[#c9a25f]" : "text-slate-500"}">
+            ${isActive ? "Active" : "Highlight"}
+          </span>
+        `;
+
+        btn.addEventListener("click", () => {
+          state.selectedCategory = state.selectedCategory === label ? null : label;
+          applyFilterAndLegend();
+        });
+
+        legendList.appendChild(btn);
+      });
+    }
+
+    // Bind radio buttons
+    document.querySelectorAll('input[name="colorFilter"]').forEach((radio) => {
+      radio.addEventListener("change", (e) => {
+        state.activeFilter = e.target.value;
+        state.selectedCategory = null;
+        applyFilterAndLegend();
+      });
+    });
+
+    showAllBtn.addEventListener("click", () => {
+      state.selectedCategory = null;
+      applyFilterAndLegend();
+    });
+
+    /* =========================================================================
+       7. SMOOTH PAN & ZOOM (PURE JAVASCRIPT)
+       ========================================================================= */
+    function updateTransform() {
+      treeStage.style.transform = `translate(${state.translateX}px, ${state.translateY}px) scale(${state.scale})`;
+      zoomReadout.textContent = `${Math.round(state.scale * 100)}%`;
+    }
+
+    function resetView() {
+      // Measure natural size of tree and fit/center it in the viewport
+      const vpRect = viewport.getBoundingClientRect();
+      const stageWidth = treeStage.offsetWidth;
+      const stageHeight = treeStage.offsetHeight;
+
+      const scaleX = (vpRect.width - 40) / stageWidth;
+      const scaleY = (vpRect.height - 40) / stageHeight;
+      state.scale = Math.min(0.95, Math.max(0.4, Math.min(scaleX, scaleY)));
+
+      state.translateX = (vpRect.width - stageWidth * state.scale) / 2;
+      state.translateY = Math.max(20, (vpRect.height - stageHeight * state.scale) / 2);
+      updateTransform();
+    }
+
+    function zoomBy(delta, centerX, centerY) {
+      const oldScale = state.scale;
+      const newScale = Math.min(1.8, Math.max(0.35, oldScale + delta));
+      if (newScale === oldScale) return;
+
+      const vpRect = viewport.getBoundingClientRect();
+      const cx = centerX !== undefined ? centerX - vpRect.left : vpRect.width / 2;
+      const cy = centerY !== undefined ? centerY - vpRect.top : vpRect.height / 2;
+
+      // Keep the point under the cursor stationary while zooming
+      const ratio = newScale / oldScale;
+      state.translateX = cx - (cx - state.translateX) * ratio;
+      state.translateY = cy - (cy - state.translateY) * ratio;
+      state.scale = newScale;
+      updateTransform();
+    }
+
+    // Pointer drag to pan (works for mouse & touch)
+    viewport.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      state.isDragging = true;
+      state.hasDragged = false;
+      state.startX = e.clientX - state.translateX;
+      state.startY = e.clientY - state.translateY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!state.isDragging) return;
+      const nextX = e.clientX - state.startX;
+      const nextY = e.clientY - state.startY;
+
+      // Only mark as a drag if pointer moved > 5px so normal clicks still flip cards
+      if (Math.hypot(nextX - state.translateX, nextY - state.translateY) > 5) {
+        state.hasDragged = true;
+      }
+
+      state.translateX = nextX;
+      state.translateY = nextY;
+      updateTransform();
+    });
+
+    window.addEventListener("pointerup", () => {
+      state.isDragging = false;
+      // Clear hasDragged shortly after click event fires
+      setTimeout(() => { state.hasDragged = false; }, 50);
+    });
+
+    // Mouse-wheel zoom
+    viewport.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.1 : -0.1;
+      zoomBy(delta, e.clientX, e.clientY);
+    }, { passive: false });
+
+    // Floating zoom buttons
+    document.getElementById("zoomInBtn").addEventListener("click", () => zoomBy(0.15));
+    document.getElementById("zoomOutBtn").addEventListener("click", () => zoomBy(-0.15));
+    document.getElementById("resetViewBtn").addEventListener("click", resetView);
+
+    /* =========================================================================
+       8. MOBILE SIDEBAR TOGGLE
+       ========================================================================= */
+    const sidebar = document.getElementById("sidebar");
+    const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+    const mobileMenuBtn = document.getElementById("mobileMenuBtn");
+    const closeSidebarBtn = document.getElementById("closeSidebarBtn");
+
+    function toggleSidebar(open) {
+      sidebar.classList.toggle("-translate-x-full", !open);
+      sidebarBackdrop.classList.toggle("hidden", !open);
+    }
+
+    mobileMenuBtn.addEventListener("click", () => toggleSidebar(true));
+    closeSidebarBtn.addEventListener("click", () => toggleSidebar(false));
+    sidebarBackdrop.addEventListener("click", () => toggleSidebar(false));
+
+    /* =========================================================================
+       9. INITIALIZE APP
+       ========================================================================= */
+    renderTree();
+    applyFilterAndLegend();
+    window.addEventListener("load", resetView);
+    window.addEventListener("resize", resetView);
+  </script>
+</body>
+</html>
