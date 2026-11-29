@@ -562,13 +562,13 @@
         "Anglican": "#1d4ed8",
         "Protestant": "#047857",
         "Mongolian Shamanism": "#dc2626",
-        "Buddhism": "#d97706",
+        "Buddhism": "#d97706"
       },
       country: {
         "England": "#9f1239",
         "Scotland": "#1e40af",
         "England & Scotland": "#6d28d9",
-        "Mongolia": "#0369a1",
+        "Mongolia": "#0369a1"
       }
     };
 
@@ -580,23 +580,23 @@
 
     /**
      * =========================================================================
-     * 2. ROYAL FAMILY DATA (CLEAN — NO HARDCODED BIO PARAGRAPHS)
+     * 2. ROYAL FAMILY DATA (CLEAN — NO IDs OR HARDCODED BIO PARAGRAPHS)
      *    - Set `important_espouse: true` and provide an `espouse` object to
      *      place a relevant consort side-by-side with a gold marriage line.
-     *    - Biographies are loaded from `bios/<id>.json`.
+     *    - `bio` is optional (e.g., bio: "bios/Chinggis.json"). If omitted,
+     *      the site automatically looks for `bios/<Name>.json`.
      * =========================================================================
      */
     const royalData = {
-      id: "chinggis",
       name: "Chinggis Khan",
       reign: "1206–1227",
       spouse: "Borte",
       religion: "Mongolian Shamanism",
       country: "Mongolia",
-      image: "images/Chinggis.jpeg",
+      image: "images/Chinggis.jpg",
+      // bio: "bios/Chinggis.json", // Optional — omit to auto-load "bios/Chinggis Khan.json"
       important_espouse: true,
       espouse: {
-        id: "elizabeth-of-york",
         name: "Elizabeth of York",
         reign: "Consort, 1486–1503",
         spouse: "Henry VII",
@@ -606,7 +606,6 @@
       },
       children: [
         {
-          id: "henry-viii",
           name: "Henry VIII",
           reign: "1509–1547",
           spouse: "Six Wives (incl. Anne Boleyn)",
@@ -615,7 +614,6 @@
           image: "images/henry-viii.jpg",
           important_espouse: true,
           espouse: {
-            id: "anne-boleyn",
             name: "Anne Boleyn",
             reign: "Consort, 1533–1536",
             spouse: "Henry VIII",
@@ -625,7 +623,6 @@
           },
           children: [
             {
-              id: "edward-vi",
               name: "Edward VI",
               reign: "1547–1553",
               spouse: "Unmarried",
@@ -635,7 +632,6 @@
               children: []
             },
             {
-              id: "mary-i",
               name: "Mary I",
               reign: "1553–1558",
               spouse: "Philip II of Spain",
@@ -645,7 +641,6 @@
               children: []
             },
             {
-              id: "elizabeth-i",
               name: "Elizabeth I",
               reign: "1558–1603",
               spouse: "Unmarried",
@@ -657,7 +652,6 @@
           ]
         },
         {
-          id: "margaret-tudor",
           name: "Margaret Tudor",
           reign: "Consort, 1503–1513",
           spouse: "James IV of Scotland",
@@ -666,7 +660,6 @@
           image: "images/margaret-tudor.jpg",
           children: [
             {
-              id: "james-v",
               name: "James V",
               reign: "1513–1542",
               spouse: "Mary of Guise",
@@ -675,7 +668,6 @@
               image: "images/james-v.jpg",
               children: [
                 {
-                  id: "mary-queen-of-scots",
                   name: "Mary, Queen of Scots",
                   reign: "1542–1567",
                   spouse: "Lord Darnley (m. 2nd)",
@@ -684,7 +676,6 @@
                   image: "images/mary-queen-of-scots.jpg",
                   children: [
                     {
-                      id: "james-vi-and-i",
                       name: "James VI & I",
                       reign: "1567 / 1603–1625",
                       spouse: "Anne of Denmark",
@@ -693,7 +684,6 @@
                       image: "images/james-vi-and-i.jpg",
                       important_espouse: true,
                       espouse: {
-                        id: "anne-of-denmark",
                         name: "Anne of Denmark",
                         reign: "Consort, 1589–1619",
                         spouse: "James VI & I",
@@ -703,7 +693,6 @@
                       },
                       children: [
                         {
-                          id: "charles-i",
                           name: "Charles I",
                           reign: "1625–1649",
                           spouse: "Henrietta Maria of France",
@@ -756,26 +745,27 @@
 
     /**
      * =========================================================================
-     * 4. EXTERNAL FILTER-AWARE BIOGRAPHY LOADER (`bios/<id>.json`)
+     * 4. EXTERNAL FILTER-AWARE BIOGRAPHY LOADER (`bios/<Name>.json` or `person.bio`)
      * =========================================================================
      */
-    async function getBioText(personId) {
-      if (!bioCache[personId]) {
+    function getBioPath(person) {
+      return person.bio || `bios/${person.name}.json`;
+    }
+
+    async function getBioText(bioPath) {
+      if (!bioCache[bioPath]) {
         try {
-          const response = await fetch(`bios/${personId}.json`);
-          if (!response.ok) {
-            throw new Error(`HTTP ${response.status} for bios/${personId}.json`);
-          }
-          bioCache[personId] = await response.json();
+          const response = await fetch(bioPath);
+          if (!response.ok) return "No file found";
+          bioCache[bioPath] = await response.json();
         } catch (err) {
-          // Use preview fallback dictionary when running before bios/ files are uploaded
-          if (typeof PREVIEW_FALLBACK_BIOS !== "undefined" && PREVIEW_FALLBACK_BIOS[personId]) {
-            bioCache[personId] = PREVIEW_FALLBACK_BIOS[personId];
-          } else {
-            return "Biography not available yet.";
-          }
+          return "No file found";
         }
       }
+
+      const bioData = bioCache[bioPath];
+      return bioData[activeFilter] || bioData.default || "No file found";
+    }
 
       const bioData = bioCache[personId];
       return bioData[activeFilter] || bioData.default || "Biography not available yet.";
@@ -783,16 +773,63 @@
 
     /**
      * =========================================================================
-     * 5. HELPERS (COLORS, MONOGRAMS, TOAST)
+     * 5. HELPERS (COLORS, AUTO-GENERATOR, MONOGRAMS, TOAST)
      * =========================================================================
      */
+    function getCategoryColor(filterType, value) {
+      if (filterType === "default") {
+        return COLOR_MAPS.default["Royal Lineage"];
+      }
+      if (!value || !String(value).trim()) {
+        return "#64748b";
+      }
+
+      const cleanVal = String(value).trim();
+      const lowerVal = cleanVal.toLowerCase();
+      const curatedMap = COLOR_MAPS[filterType] || {};
+
+      // 1. Exact match in curated COLOR_MAPS
+      if (curatedMap[cleanVal]) {
+        return curatedMap[cleanVal];
+      }
+
+      // 2. Case-insensitive convenience match in curated COLOR_MAPS
+      for (const [key, hex] of Object.entries(curatedMap)) {
+        if (key.toLowerCase() === lowerVal) {
+          return hex;
+        }
+      }
+
+      // 3. Previously auto-assigned color in runtime cache
+      const cache = dynamicColorCache[filterType] || (dynamicColorCache[filterType] = {});
+      if (cache[lowerVal]) {
+        return cache[lowerVal];
+      }
+
+      // 4. Pick the next unused color from AUTO_COLOR_PALETTE
+      const usedColors = new Set([
+        ...Object.values(curatedMap).map((c) => c.toLowerCase()),
+        ...Object.values(cache).map((c) => c.toLowerCase())
+      ]);
+
+      let assignedColor = AUTO_COLOR_PALETTE.find((hex) => !usedColors.has(hex.toLowerCase()));
+
+      // 5. Fallback: deterministic golden-angle HSL color if all 16 palette colors are used
+      if (!assignedColor) {
+        const index = Object.keys(cache).length + 1;
+        const hue = Math.round((index * 137.508) % 360);
+        assignedColor = `hsl(${hue}, 58%, 38%)`;
+      }
+
+      cache[lowerVal] = assignedColor;
+      return assignedColor;
+    }
+
     function getNodeColor(person, filterMode) {
       if (filterMode === "default") {
         return COLOR_MAPS.default["Royal Lineage"];
       }
-      const value = person[filterMode];
-      const map = COLOR_MAPS[filterMode] || {};
-      return map[value] || "#64748b";
+      return getCategoryColor(filterMode, person[filterMode]);
     }
 
     function getMonogram(name) {
@@ -821,7 +858,6 @@
     function createPersonCard(person, isSpouse = false) {
       const scene = document.createElement("div");
       scene.className = `card-scene ${isSpouse ? "spouse-card" : "ruler-card"}`;
-      scene.dataset.id = person.id;
       scene.dataset.religion = person.religion || "";
       scene.dataset.country = person.country || "";
       scene.style.setProperty("--node-color", getNodeColor(person, activeFilter));
@@ -832,7 +868,7 @@
         : "";
 
       scene.innerHTML = `
-        <div class="card" data-id="${person.id}">
+        <div class="card">
           <!-- FRONT FACE -->
           <div class="card-face card-front">
             <div class="portrait-box">
@@ -898,17 +934,20 @@
         { passive: true }
       );
 
+      const cardEl = scene.querySelector(".card");
+      const bioPath = getBioPath(person);
+      cardEl.dataset.bio = bioPath;
+
       // Flip card on clean click (ignore if user was pan-dragging)
       scene.addEventListener("click", async (e) => {
         if (dragDistance > 6) return;
         e.stopPropagation();
 
-        const cardEl = scene.querySelector(".card");
         const isNowFlipped = cardEl.classList.toggle("is-flipped");
 
         if (isNowFlipped) {
           bioEl.textContent = "Loading...";
-          bioEl.textContent = await getBioText(person.id);
+          bioEl.textContent = await getBioText(bioPath);
         }
       });
 
@@ -918,7 +957,6 @@
     function buildTreeDOM(node) {
       const nodeEl = document.createElement("div");
       nodeEl.className = "tree-node";
-      nodeEl.dataset.nodeId = node.id;
 
       // Pair container: Ruler card + optional Important Spouse card
       const pairEl = document.createElement("div");
@@ -1154,7 +1192,7 @@
         await Promise.all(
           Array.from(openCards).map(async (cardEl) => {
             const bioBox = cardEl.querySelector(".card-bio");
-            bioBox.textContent = await getBioText(cardEl.dataset.id);
+            bioBox.textContent = await getBioText(cardEl.dataset.bio);
           })
         );
       }
@@ -1164,8 +1202,21 @@
       legendContainer.innerHTML = "";
       clearHighlightBtn.classList.toggle("hidden", !highlightedValue);
 
-      const currentMap = COLOR_MAPS[activeFilter] || {};
-      Object.entries(currentMap).forEach(([label, color]) => {
+      // Build legend entries dynamically from the active filter's values in the tree
+      const legendEntries = new Map();
+
+      if (activeFilter === "default") {
+        legendEntries.set("Royal Lineage", COLOR_MAPS.default["Royal Lineage"]);
+      } else {
+        document.querySelectorAll(".card-scene").forEach((scene) => {
+          const val = (scene.dataset[activeFilter] || "").trim();
+          if (val && !legendEntries.has(val)) {
+            legendEntries.set(val, getCategoryColor(activeFilter, val));
+          }
+        });
+      }
+
+      legendEntries.forEach((color, label) => {
         const isSelected = highlightedValue === label;
         const btn = document.createElement("button");
         btn.type = "button";
@@ -1336,80 +1387,7 @@
 
     /**
      * =========================================================================
-     * 11. PREVIEW FALLBACK BIOS (Used only if `bios/<id>.json` is not found)
-     * =========================================================================
-     */
-    const PREVIEW_FALLBACK_BIOS = {
-      "chinggis": {
-        default: "Founder of the Tudor dynasty who ended the Wars of the Roses at Bosworth Field and restored royal finances.",
-        religion: "Remained a devout Roman Catholic throughout his reign, strengthening diplomatic ties with Rome and Spain.",
-        country: "Consolidated the English crown and arranged the marriage of his daughter Margaret to Scotland's King James IV."
-      },
-      "elizabeth-of-york": {
-        default: "Daughter of Edward IV whose marriage to Henry VII united the Houses of Lancaster and York, symbolized by the Tudor Rose.",
-        religion: "Observed traditional Roman Catholic piety, patronizing religious houses and charitable foundations.",
-        country: "Her Yorkist claim helped legitimize Tudor rule across England and ended decades of civil war."
-      },
-      "henry-viii": {
-        default: "Best known for his six marriages and sweeping political centralization that reshaped the English monarchy.",
-        religion: "Broke with the Roman Catholic Church in 1534, establishing himself as Supreme Head of the Church of England.",
-        country: "United Wales legally with England through the Laws in Wales Acts and claimed the title King of Ireland."
-      },
-      "anne-boleyn": {
-        default: "Second wife of Henry VIII and mother of Elizabeth I; her marriage directly precipitated the English Reformation.",
-        religion: "Championed evangelical and Protestant reformists at court, encouraging English-language scripture.",
-        country: "Educated at the French court, she brought continental Renaissance culture and diplomacy to Tudor England."
-      },
-      "edward-vi": {
-        default: "Crowned at age nine, Edward ruled under regency councils until his early death at fifteen.",
-        religion: "Advanced rigorous Protestant reforms, introducing the Book of Common Prayer and abolishing clerical celibacy.",
-        country: "Attempted to secure an English-Scottish alliance through war and named Lady Jane Grey his heir."
-      },
-      "mary-i": {
-        default: "England's first regnant queen, whose brief five-year reign was marked by dynastic marriage and intense opposition.",
-        religion: "Restored Roman Catholicism and papal authority in England, executing nearly 300 Protestant dissenters.",
-        country: "Married Philip II of Spain, drawing England into continental Habsburg wars and losing Calais."
-      },
-      "elizabeth-i": {
-        default: "Presided over a 44-year golden age of maritime expansion, Renaissance literature, and political stability.",
-        religion: "Forged the Elizabethan Religious Settlement, re-establishing a moderate Anglican Church as a middle way.",
-        country: "Defended England against the 1588 Spanish Armada and expanded English influence across Ireland and the Atlantic."
-      },
-      "margaret-tudor": {
-        default: "Eldest daughter of Henry VII whose marriage linked the Tudor and Stuart houses, paving the way for union.",
-        religion: "Lived and died within the Catholic tradition prior to the Scottish Reformation.",
-        country: "Served as Queen Consort and later Regent of Scotland, bridging English Tudor bloodlines with the Scottish throne."
-      },
-      "james-v": {
-        default: "Became King of Scots as an infant and struggled against noble factions before asserting strong personal rule.",
-        religion: "Upheld Roman Catholicism in Scotland and resisted pressure from his uncle Henry VIII to break with Rome.",
-        country: "Renewed the Auld Alliance with France through two French marriages, defending Scottish independence."
-      },
-      "mary-queen-of-scots": {
-        default: "Inheriting the Scottish throne at six days old, she faced rebellion, forced abdication, and 19 years of English captivity.",
-        religion: "A committed Catholic monarch ruling an increasingly Protestant Scotland, making her a focal point for Catholic plots.",
-        country: "Briefly Queen Consort of France before returning to Scotland; her claim to the English throne led to her execution in 1587."
-      },
-      "james-vi-and-i": {
-        default: "First monarch to rule both Scotland and England simultaneously, patron of the arts and political theory.",
-        religion: "Raised Scottish Presbyterian and later head of the Church of England; commissioned the King James Bible.",
-        country: "Achieved the 1603 Union of the Crowns, uniting England, Scotland, and Ireland under a single Stuart sovereign."
-      },
-      "anne-of-denmark": {
-        default: "Danish princess and Queen Consort who became a major patron of architecture, painting, and Jacobean court masques.",
-        religion: "Raised Lutheran, she quietly converted to Roman Catholicism in the 1590s, creating subtle court tensions.",
-        country: "Strengthened Stuart diplomatic ties with Protestant Northern Europe while hosting a vibrant London court."
-      },
-      "charles-i": {
-        default: "Clashed repeatedly with Parliament over royal prerogative and taxation, sparking the English Civil War and his execution in 1649.",
-        religion: "Supported High Church Anglicanism and Archbishop Laud's reforms, provoking fierce opposition from Puritans and Scottish Covenanters.",
-        country: "Ruled England, Scotland, and Ireland simultaneously; his attempts to impose uniform religious policies triggered rebellions across all three kingdoms."
-      }
-    };
-
-    /**
-     * =========================================================================
-     * 12. INITIALIZE APPLICATION
+     * 11. INITIALIZE APPLICATION
      * =========================================================================
      */
     window.addEventListener("load", () => {
