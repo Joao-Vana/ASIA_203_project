@@ -382,7 +382,7 @@
       <h1 class="font-regal text-base font-bold tracking-wide text-[#e5cba0] leading-tight">
         Royal Lineage Explorer
       </h1>
-      <p class="text-[11px] text-slate-400">Interactive Dynastic Tree</p>
+      <p class="text-[11px] text-slate-400">Dynastic Succession Tree</p>
     </div>
     <button
       id="mobile-menu-btn"
@@ -418,7 +418,7 @@
         </div>
       </div>
       <p class="text-xs text-slate-400 leading-relaxed mt-2">
-        Click any portrait to flip its biography. Use the lenses below to filter by faith or realm.
+        Interactive dynastic family tree. Click any portrait to flip its biography.
       </p>
     </div>
 
@@ -549,37 +549,34 @@
   <script>
     /**
      * =========================================================================
-     * 1. COLOR MAPS, AUTO-PALETTE & FILTER LABELS
-     *    - Any religion or country not listed in COLOR_MAPS automatically gets
-     *      its own distinct color from AUTO_COLOR_PALETTE.
+     * 1. COLOR MAPS & FILTER LABELS
+     *    - Any religion or country not listed here automatically gets a distinct
+     *      color from AUTO_COLOR_PALETTE and appears in the sidebar legend.
      * =========================================================================
      */
     const COLOR_MAPS = {
       default: {
         "Royal Lineage": "#b08d57"
       },
-      religion: {},
-      country: {}
+      religion: {
+        "Mongolian Shamanism": "#dc2626",
+        "Buddhism": "#d97706",
+        "Islam": "#15803d",
+        "Sunni Islam": "#166534",
+        "Shia Islam": "#047857",
+        "Nestorian Christianity": "#2563eb",
+        "Catholic": "#b45309",
+        "Anglican": "#1d4ed8",
+        "Protestant": "#047857"
+      },
+      country: {
+        "Mongolia": "#0369a1",
+        "Golden Horde": "#b45309",
+        "Chagatai Khanate": "#7e22ce",
+        "Ilkhanate": "#047857",
+        "Yuan Dynasty": "#b91c1c"
+      }
     };
-
-    const AUTO_COLOR_PALETTE = [
-      "#ca8a04", // Royal Gold
-      "#0369a1", // Steppe Blue
-      "#b91c1c", // Imperial Red
-      "#0f766e", // Deep Jade
-      "#7e22ce", // Royal Amethyst
-      "#c2410c", // Terracotta
-      "#15803d", // Forest Green
-      "#1d4ed8", // Cobalt Blue
-      "#be123c", // Deep Rose
-      "#0891b2", // Cyan
-      "#4d7c0f", // Olive
-      "#a21caf", // Fuchsia
-      "#9a3412", // Rust
-      "#3730a3", // Deep Indigo
-      "#854d0e", // Ochre
-      "#334155"  // Charcoal
-    ];
 
     const FILTER_BADGE_LABELS = {
       default: "Overview",
@@ -589,127 +586,131 @@
 
     /**
      * =========================================================================
-     * 2. ROYAL FAMILY DATA (NO IDs OR HARDCODED BIO PARAGRAPHS)
-     *    - `lifespan` (or `reign`): displays dates on the front & back of the card.
-     *    - `country` / `religion`: accepts a single string (e.g. "Great Khan")
-     *      OR an array of two values (e.g. ["Yuan Dynasty", "Great Khan"]).
-     *    - `important_espouse: true` + `espouse: { ... }` places a noteworthy
-     *      consort side-by-side with a gold marriage connector.
-     *    - `bio` is optional (e.g. bio: "bios/Chinggis.json"). If omitted,
-     *      automatically loads `bios/<Name>.json` or displays "No file found".
+     * 2. FAMILY DATA (FLAT LIST — NO NESTED BRACKETS NEEDED!)
+     *    To add someone new, copy one block below, paste it at the bottom of
+     *    the list, and set `parent` to their parent's exact `name`.
+     *
+     *    - `parent`: null for the top ancestor, or the exact `name` of their parent.
+     *    - `image`: Optional. Automatically checks both .jpg and .jpeg!
+     *               If omitted, automatically checks `images/<Name>.jpg` & `.jpeg`.
+     *    - `bio`: Optional (e.g. "bios/Chinggis.json"). If omitted, automatically
+     *             looks for `bios/<Name>.json` and shows "No file found" if missing.
+     *    - `important_espouse`: Set to `true` and include an `espouse: { ... }`
+     *                           object to display a consort side-by-side.
      * =========================================================================
      */
-    const royalData = {
-      name: "Chinggis Khan",
-      lifespan: "c. 1162–1227",
-      religion: "Mongolian Shamanism",
-      country: "Great Khan",
-      image: "images/Chinggis.jpg",
-      // bio: "bios/Chinggis.json", // Optional — omit to auto-load "bios/Chinggis Khan.json"
-      important_espouse: true,
-      espouse: {
-        name: "Elizabeth of York",
-        lifespan: "1466–1503",
-        religion: "Catholic",
-        country: "England",
-        image: "images/elizabeth-of-york.jpg"
-      },
-      children: [
-        {
-          name: "Henry VIII",
-          lifespan: "1491–1547",
-          religion: "Anglican",
-          country: "England",
-          image: "images/henry-viii.jpg",
-          important_espouse: true,
-          espouse: {
-            name: "Anne Boleyn",
-            lifespan: "c. 1501–1536",
-            religion: "Protestant",
-            country: "England",
-            image: "images/anne-boleyn.jpg"
-          },
-          children: [
-            {
-              name: "Edward VI",
-              lifespan: "1537–1553",
-              religion: "Protestant",
-              country: "England",
-              image: "images/edward-vi.jpg",
-              children: []
-            },
-            {
-              name: "Mary I",
-              lifespan: "1516–1558",
-              religion: "Catholic",
-              country: "England",
-              image: "images/mary-i.jpg",
-              children: []
-            },
-            {
-              name: "Elizabeth I",
-              lifespan: "1533–1603",
-              religion: "Anglican",
-              country: "England",
-              image: "images/elizabeth-i.jpg",
-              children: []
-            }
-          ]
-        },
-        {
-          name: "Margaret Tudor",
-          lifespan: "1489–1541",
-          religion: "Catholic",
-          country: "Scotland",
-          image: "images/margaret-tudor.jpg",
-          children: [
-            {
-              name: "James V",
-              lifespan: "1512–1542",
-              religion: "Catholic",
-              country: "Scotland",
-              image: "images/james-v.jpg",
-              children: [
-                {
-                  name: "Mary, Queen of Scots",
-                  lifespan: "1542–1587",
-                  religion: "Catholic",
-                  country: "Scotland",
-                  image: "images/mary-queen-of-scots.jpg",
-                  children: [
-                    {
-                      name: "James VI & I",
-                      lifespan: "1566–1625",
-                      religion: "Protestant",
-                      country: ["Scotland", "England"],
-                      image: "images/james-vi-and-i.jpg",
-                      important_espouse: true,
-                      espouse: {
-                        name: "Anne of Denmark",
-                        lifespan: "1574–1619",
-                        religion: "Catholic",
-                        country: ["Scotland", "England"],
-                        image: "images/anne-of-denmark.jpg"
-                      },
-                      children: [
-                        {
-                          name: "Charles I",
-                          lifespan: "1600–1649",
-                          religion: "Anglican",
-                          country: ["Scotland", "England"],
-                          image: "images/charles-i.jpg",
-                          children: []
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
+    const familyMembers = [
+      {
+        name: "Chinggis Khan",
+        parent: null,
+        reign: "1206–1227",
+        spouse: "Borte",
+        religion: "Mongolian Shamanism",
+        country: "Mongolia",
+        image: "images/Chinggis.jpeg",
+        important_espouse: true,
+        espouse: {
+          name: "Borte",
+          reign: "Consort, 1161–1230",
+          spouse: "Chinggis Khan",
+          religion: "Mongolian Shamanism",
+          country: "Mongolia",
+          image: "images/Borte.jpg"
         }
-      ]
-    };
+      },
+      {
+        name: "Jochi",
+        parent: "Chinggis Khan",
+        reign: "1182–1225",
+        spouse: "",
+        religion: "Mongolian Shamanism",
+        country: "Golden Horde",
+        image: "images/Jochi.jpg"
+      },
+      {
+        name: "Batu",
+        parent: "Jochi",
+        reign: "1205–1255",
+        spouse: "",
+        religion: "Mongolian Shamanism",
+        country: "Golden Horde",
+        image: "images/Batu.jpg"
+      },
+      {
+        name: "Chagatai",
+        parent: "Chinggis Khan",
+        reign: "1184–1242",
+        spouse: "",
+        religion: "Mongolian Shamanism",
+        country: "Chagatai Khanate",
+        image: "images/Chagatai.jpg"
+      },
+      {
+        name: "Ögedei",
+        parent: "Chinggis Khan",
+        reign: "1229–1241",
+        spouse: "Töregene",
+        religion: "Mongolian Shamanism",
+        country: "Mongolia",
+        image: "images/Ogodei.jpg"
+      },
+      {
+        name: "Tolui",
+        parent: "Chinggis Khan",
+        reign: "1191–1232",
+        spouse: "Sorghaghtani Beki",
+        religion: "Mongolian Shamanism",
+        country: "Mongolia",
+        image: "images/Tolui.jpg"
+      },
+      {
+        name: "Güyük",
+        parent: "Ögedei",
+        reign: "1206–1248",
+        religion: "Nestorian Christianity",
+        country: "Mongolia",
+        image: "images/Guyuk.jpg"
+      },
+      {
+        name: "Möngke",
+        parent: "Tolui",
+        reign: "1209–1259",
+        religion: "Mongolian Shamanism",
+        country: "Mongolia",
+        image: "images/Guyuk.jpg"
+      },
+      {
+        name: "Kublai",
+        parent: "Tolui",
+        reign: "1215–1294",
+        religion: "Mongolian Shamanism",
+        country: "Mongolia",
+        image: "images/Guyuk.jpg"
+      }
+    ];
+
+    function buildTreeFromFlatList(list) {
+      const byName = {};
+      list.forEach((person) => {
+        byName[person.name] = { ...person, children: [] };
+      });
+
+      let root = null;
+      list.forEach((person) => {
+        const node = byName[person.name];
+        if (!person.parent) {
+          root = node;
+        } else if (byName[person.parent]) {
+          byName[person.parent].children.push(node);
+        } else {
+          console.warn(`Parent "${person.parent}" not found for "${person.name}".`);
+        }
+      });
+
+      return root;
+    }
+
+    const royalData = buildTreeFromFlatList(familyMembers);
 
     /**
      * =========================================================================
@@ -718,6 +719,12 @@
      */
     const bioCache = {};
     const dynamicColorCache = { religion: {}, country: {} };
+    const AUTO_COLOR_PALETTE = [
+      "#0891b2", "#4d7c0f", "#a21caf", "#9a3412",
+      "#334155", "#854d0e", "#be123c", "#1d4ed8",
+      "#0f766e", "#7e22ce", "#c2410c", "#15803d"
+    ];
+
     let activeFilter = "default";
     let highlightedValue = null;
 
@@ -769,17 +776,9 @@
 
     /**
      * =========================================================================
-     * 5. HELPERS (MULTI-VALUE PARSER, AUTO-COLORS, MONOGRAMS, TOAST)
+     * 5. HELPERS (COLORS, AUTO-GENERATOR, MONOGRAMS, TOAST)
      * =========================================================================
      */
-    function parseFilterValues(raw) {
-      if (!raw) return [];
-      if (Array.isArray(raw)) {
-        return raw.map((v) => String(v).trim()).filter(Boolean);
-      }
-      return String(raw).split("|").map((v) => v.trim()).filter(Boolean);
-    }
-
     function getCategoryColor(filterType, value) {
       if (filterType === "default") {
         return COLOR_MAPS.default["Royal Lineage"];
@@ -829,6 +828,12 @@
       return assignedColor;
     }
 
+    function parseFilterValues(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) return raw.map((v) => String(v).trim()).filter(Boolean);
+      return String(raw).split("|").map((v) => v.trim()).filter(Boolean);
+    }
+
     function getNodeColor(person, filterMode) {
       if (filterMode === "default") {
         return COLOR_MAPS.default["Royal Lineage"];
@@ -857,9 +862,29 @@
 
     /**
      * =========================================================================
-     * 6. CARD & FLEXBOX TREE BUILDER
+     * 6. CARD & FLEXBOX TREE BUILDER (WITH AUTOMATIC .jpg / .jpeg FALLBACK)
      * =========================================================================
      */
+    function getImageCandidates(person) {
+      const raw = (person.image || `images/${person.name}`).trim();
+      const match = raw.match(/^(.*)\.(jpe?g)$/i);
+
+      if (match) {
+        const base = match[1];
+        const ext = match[2].toLowerCase();
+        return ext === "jpg"
+          ? [`${base}.jpg`, `${base}.jpeg`]
+          : [`${base}.jpeg`, `${base}.jpg`];
+      }
+
+      // If no extension is given (e.g. "images/Chinggis"), try both
+      if (!/\.[a-z0-9]+$/i.test(raw)) {
+        return [`${raw}.jpg`, `${raw}.jpeg`];
+      }
+
+      return [raw];
+    }
+
     function createPersonCard(person, isSpouse = false) {
       const scene = document.createElement("div");
       scene.className = `card-scene ${isSpouse ? "spouse-card" : "ruler-card"}`;
@@ -868,7 +893,6 @@
       scene.style.setProperty("--node-color", getNodeColor(person, activeFilter));
 
       const monogram = getMonogram(person.name);
-      const datesText = person.lifespan || person.reign || "";
       const consortBadgeHTML = isSpouse
         ? `<span class="consort-badge">Consort</span>`
         : "";
@@ -892,19 +916,17 @@
               <!-- Portrait Image -->
               <img
                 class="portrait-img"
-                src="${person.image}"
                 alt="Portrait of ${person.name}"
                 loading="lazy"
-                onerror="this.style.display='none'"
               />
 
               ${consortBadgeHTML}
               <div class="front-filter-pills"></div>
 
-              <!-- Name & Lifespan Overlay -->
+              <!-- Name & Reign Overlay -->
               <div class="portrait-overlay">
                 <h3 class="portrait-name">${person.name}</h3>
-                <p class="portrait-reign">${datesText}</p>
+                <p class="portrait-reign">${person.reign || ""}</p>
               </div>
             </div>
           </div>
@@ -918,8 +940,7 @@
                 </h3>
                 ${isSpouse ? `<span class="text-[8.5px] font-bold uppercase tracking-wider text-[#8e6e3b] bg-[#efe7d8] px-1.5 py-0.5 rounded shrink-0">Consort</span>` : ""}
               </div>
-              <p class="text-[10px] font-medium text-slate-500 mt-0.5">${datesText}</p>
-              <!-- ${person.spouse ? `<p class="text-[9.5px] text-slate-600 mt-0.5 truncate" title="Spouse: ${person.spouse}"><span class="font-semibold text-slate-700">Spouse:</span> ${person.spouse}</p>` : ""} -->
+              <p class="text-[10px] font-medium text-slate-500 mt-0.5">${person.reign || ""}</p>
             </div>
 
             <span class="bio-lens-badge">${FILTER_BADGE_LABELS[activeFilter]}</span>
@@ -927,6 +948,21 @@
           </div>
         </div>
       `;
+
+      // Automatically try .jpg and .jpeg before falling back to the monogram
+      const imgEl = scene.querySelector(".portrait-img");
+      const imageCandidates = getImageCandidates(person);
+      let candidateIndex = 0;
+
+      imgEl.addEventListener("error", () => {
+        candidateIndex++;
+        if (candidateIndex < imageCandidates.length) {
+          imgEl.src = imageCandidates[candidateIndex];
+        } else {
+          imgEl.style.display = "none";
+        }
+      });
+      imgEl.src = imageCandidates[0];
 
       // Allow scrolling inside bio without zooming the canvas
       const bioEl = scene.querySelector(".card-bio");
@@ -989,13 +1025,18 @@
 
     function renderTree() {
       treeContent.innerHTML = "";
-      treeContent.appendChild(buildTreeDOM(royalData));
+      if (royalData) {
+        treeContent.appendChild(buildTreeDOM(royalData));
+      }
       drawConnectors();
     }
 
     /**
      * =========================================================================
      * 7. PRECISION SVG TREE CONNECTORS (`drawConnectors()`)
+     *    Measures real DOM coordinates relative to #tree-stage divided by
+     *    current zoom scale so lines remain exact for single children,
+     *    multi-child branches, and ruler+consort couples.
      * =========================================================================
      */
     function createSvgElement(tag, attrs = {}) {
@@ -1041,6 +1082,7 @@
           const marriageY = (rulerBox.centerY + spouseBox.centerY) / 2;
           const midX = (rulerBox.right + spouseBox.left) / 2;
 
+          // Double antique-gold horizontal marriage lines
           treeLines.appendChild(
             createSvgElement("line", {
               x1: rulerBox.right,
@@ -1062,6 +1104,7 @@
             })
           );
 
+          // Decorative antique-gold diamond at the marriage midpoint
           treeLines.appendChild(
             createSvgElement("polygon", {
               points: `${midX},${marriageY - 6} ${midX + 6},${marriageY} ${midX},${marriageY + 6} ${midX - 6},${marriageY}`,
@@ -1071,6 +1114,7 @@
             })
           );
 
+          // Lineage stem starts from exact midpoint of the marriage line
           startX = midX;
           startY = marriageY + 6;
           parentBottom = Math.max(rulerBox.bottom, spouseBox.bottom);
@@ -1097,6 +1141,7 @@
         const minChildTop = Math.min(...childTargets.map((c) => c.y));
         const midY = parentBottom + (minChildTop - parentBottom) / 2;
 
+        // Vertical drop from parent (or marriage midpoint) to midY
         treeLines.appendChild(
           createSvgElement("path", {
             d: `M ${startX} ${startY} L ${startX} ${midY}`,
@@ -1107,6 +1152,7 @@
           })
         );
 
+        // Horizontal distribution bar spanning startX and all child ruler X positions
         const allXs = [startX, ...childTargets.map((c) => c.x)];
         const minX = Math.min(...allXs);
         const maxX = Math.max(...allXs);
@@ -1123,6 +1169,7 @@
           );
         }
 
+        // Vertical drops from midY to the exact top-center of each child's RULER card
         childTargets.forEach((target) => {
           treeLines.appendChild(
             createSvgElement("path", {
@@ -1202,6 +1249,7 @@
       legendContainer.innerHTML = "";
       clearHighlightBtn.classList.toggle("hidden", !highlightedValue);
 
+      // Build legend entries dynamically from the active filter's values in the tree
       const legendEntries = new Map();
 
       if (activeFilter === "default") {
