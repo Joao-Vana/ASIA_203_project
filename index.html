@@ -258,11 +258,21 @@
       -webkit-backface-visibility: hidden;
     }
 
-    .front-filter-pill {
+.front-filter-pills {
       position: absolute;
       top: 8px;
       right: 8px;
       z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+      pointer-events: none;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+
+    .front-filter-pill {
       max-width: 112px;
       padding: 2px 7px;
       border-radius: 9999px;
@@ -274,19 +284,8 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      opacity: 0;
-      transform: translateY(-3px);
-      transition: opacity 0.25s ease, transform 0.25s ease, background-color 0.3s ease;
-      pointer-events: none;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
     }
-
-    .front-filter-pill.is-visible {
-      opacity: 1;
-      transform: translateY(0);
-    }
-
+    
     .portrait-overlay {
       position: absolute;
       left: 0;
@@ -663,7 +662,34 @@
         religion: "Mongolian Shamanism",
         country: "Mongolia",
         image: "images/Tolui.jpg"
-      }
+      },
+      {
+        name: "Güyük",
+        parent: "Ögedei",
+        reign: "1206–1248",
+        religion: "Nestorian Christianity",
+        country: "Mongolia",
+        image: "images/Guyuk.jpg"
+      },
+      {
+        name: "Möngke",
+        parent: "Tolui",
+        reign: "1209–1259",
+        religion: "Mongolian Shamanism",
+        country: "Mongolia",
+        image: "images/Guyuk.jpg"
+      },
+      {
+        name: "Kublai",
+        parent: "Tolui",
+        reign: "1215–1294",
+        religion: "Mongolian Shamanism",
+        country: "Mongolia",
+        image: "images/Guyuk.jpg"
+      },
+
+
+      
     ];
 
     function buildTreeFromFlatList(list) {
@@ -804,14 +830,20 @@
       cache[lowerVal] = assignedColor;
       return assignedColor;
     }
+    function parseFilterValues(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) return raw.map((v) => String(v).trim()).filter(Boolean);
+      return String(raw).split("|").map((v) => v.trim()).filter(Boolean);
+    }
 
     function getNodeColor(person, filterMode) {
       if (filterMode === "default") {
         return COLOR_MAPS.default["Royal Lineage"];
       }
-      return getCategoryColor(filterMode, person[filterMode]);
+      const values = parseFilterValues(person[filterMode]);
+      return getCategoryColor(filterMode, values[0] || "");
     }
-
+    
     function getMonogram(name) {
       const parts = name.replace(/,/g, "").split(" ").filter(Boolean);
       if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
@@ -858,8 +890,8 @@
     function createPersonCard(person, isSpouse = false) {
       const scene = document.createElement("div");
       scene.className = `card-scene ${isSpouse ? "spouse-card" : "ruler-card"}`;
-      scene.dataset.religion = person.religion || "";
-      scene.dataset.country = person.country || "";
+      scene.dataset.religion = parseFilterValues(person.religion).join("|");
+      scene.dataset.country = parseFilterValues(person.country).join("|");
       scene.style.setProperty("--node-color", getNodeColor(person, activeFilter));
 
       const monogram = getMonogram(person.name);
@@ -891,7 +923,7 @@
               />
 
               ${consortBadgeHTML}
-              <span class="front-filter-pill"></span>
+              <div class="front-filter-pills"></div>
 
               <!-- Name & Reign Overlay -->
               <div class="portrait-overlay">
