@@ -1,8 +1,35 @@
 [
   {
-    "name": "Conflict Name Here",
+    "name": "Toluid Civil War",
     "from": "Kublai",
     "to": "Ariq Böke",
+    "years": "1260–1264",
+    "bidirectional": true,
+    "curve": 150,
+    "description": "Place holder text"
+  },
+  {
+    "name": "Kublai-Kaidu war",
+    "from": "Kublai",
+    "to": "Kaidu",
+    "years": "1260–1264",
+    "bidirectional": true,
+    "curve": 150,
+    "description": "Place holder text"
+  },
+  {
+    "name": "Berke Hülegü war",
+    "from": "Berke",
+    "to": "Hülegü",
+    "years": "1260–1264",
+    "bidirectional": true,
+    "curve": 150,
+    "description": "Place holder text"
+  },
+  {
+    "name": "Batu Guyuk",
+    "from": "Güyük",
+    "to": "Batu",
     "years": "1260–1264",
     "bidirectional": true,
     "curve": 150,
