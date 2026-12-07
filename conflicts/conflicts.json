@@ -5,7 +5,7 @@
     "to": "Ariq Böke",
     "years": "1260–1264",
     "bidirectional": true,
-    "curve": 150,
+    "curve": 225,
     "description": "Place holder text"
   },
   {
@@ -14,7 +14,7 @@
     "to": "Kaidu",
     "years": "1260–1264",
     "bidirectional": true,
-    "curve": 150,
+    "curve": 225,
     "description": "Place holder text"
   },
   {
@@ -23,7 +23,7 @@
     "to": "Hülegü",
     "years": "1260–1264",
     "bidirectional": true,
-    "curve": 150,
+    "curve": 225,
     "description": "Place holder text"
   },
   {
@@ -32,7 +32,7 @@
     "to": "Batu",
     "years": "1260–1264",
     "bidirectional": true,
-    "curve": 150,
+    "curve": 225,
     "description": "Place holder text"
   }
 ]
