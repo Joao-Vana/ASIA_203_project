@@ -58,13 +58,13 @@
     }
 
     /* =========================================================================
-       2. FLEXBOX TREE LAYOUT & SVG CONNECTOR LAYER
+       2. FLEXBOX TREE LAYOUT & SVG CONNECTOR LAYERS
           (No CSS ::before / ::after tree lines — all lines are drawn in SVG)
        ========================================================================= */
     #tree-stage {
       position: relative;
       display: inline-block;
-      padding: 56px 72px;
+      padding: 84px 72px;
       transform-origin: 0 0;
       will-change: transform;
     }
@@ -82,6 +82,76 @@
     #tree-content {
       position: relative;
       z-index: 1;
+    }
+
+    /* Conflict overlay layers sit cleanly above cards */
+    #conflict-lines {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+      z-index: 4;
+    }
+
+    #conflict-labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .conflict-hit-path {
+      fill: none;
+      stroke: transparent;
+      stroke-width: 18;
+      pointer-events: stroke;
+      cursor: pointer;
+    }
+
+    .conflict-path {
+      fill: none;
+      stroke: #dc2626;
+      stroke-width: 2.75;
+      stroke-linecap: round;
+      pointer-events: none;
+      transition: stroke-width 0.18s ease, stroke 0.18s ease, filter 0.18s ease;
+    }
+
+    .conflict-group.is-hovered .conflict-path {
+      stroke: #b91c1c;
+      stroke-width: 4;
+      filter: drop-shadow(0 0 6px rgba(220, 38, 38, 0.55));
+    }
+
+    .conflict-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: auto;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background-color: #991b1b;
+      color: #ffffff;
+      border: 1.5px solid #fecaca;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(127, 29, 29, 0.38);
+      transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+      user-select: none;
+    }
+
+    .conflict-label:hover,
+    .conflict-label.is-hovered {
+      transform: translate(-50%, -50%) scale(1.07);
+      background-color: #7f1d1d;
+      box-shadow: 0 6px 16px rgba(127, 29, 29, 0.55);
     }
 
     /* Recursive node wrapper: card(s) on top, children row below */
@@ -141,6 +211,11 @@
     .card-scene.is-highlighted .card-face {
       box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.92),
                   0 14px 28px -6px rgba(15, 23, 42, 0.35);
+    }
+
+    .card-scene.is-conflict-focus .card-face {
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.9),
+                  0 12px 26px -4px rgba(185, 28, 28, 0.45);
     }
 
     .card {
@@ -417,6 +492,8 @@
           </span>
         </div>
       </div>
+
+      <!-- EDIT YOUR RATIONALE TEXT HERE -->
       <p class="text-xs text-slate-400 leading-relaxed mt-2">
         Interactive dynastic family tree. Click any portrait to flip its biography.
       </p>
@@ -457,6 +534,33 @@
       </div>
     </div>
 
+    <!-- Conflicts Overlay Toggle -->
+    <div class="p-5 border-b border-slate-700/60">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-[11px] font-semibold uppercase tracking-wider text-[#d8ba88]">
+            Conflicts Overlay
+          </h2>
+          <p class="text-[11px] text-slate-400 mt-0.5 leading-snug">
+            Show red arrows &amp; clickable conflict notes
+          </p>
+        </div>
+        <button
+          id="conflict-toggle-btn"
+          type="button"
+          role="switch"
+          aria-checked="false"
+          aria-label="Toggle conflicts overlay"
+          class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-slate-600 bg-slate-800 transition-colors"
+        >
+          <span
+            id="conflict-toggle-knob"
+            class="inline-block h-4 w-4 translate-x-1 rounded-full bg-slate-300 shadow transition-transform"
+          ></span>
+        </button>
+      </div>
+    </div>
+
     <!-- Dynamic Interactive Legend -->
     <div class="p-5 border-b border-slate-700/60 flex-1">
       <div class="flex items-center justify-between mb-2">
@@ -490,7 +594,7 @@
       </button>
 
       <div class="text-[11px] text-slate-400 leading-relaxed space-y-1">
-        <p><span class="text-[#d8ba88] font-semibold">How to use:</span> Click a card to read its bio. Drag canvas to pan; scroll to zoom.</p>
+        <p><span class="text-[#d8ba88] font-semibold">How to use:</span> Click a card to read its bio. Toggle Conflicts to inspect dynastic wars. Drag canvas to pan; scroll to zoom.</p>
       </div>
     </div>
   </aside>
@@ -505,6 +609,9 @@
       <svg id="tree-lines" aria-hidden="true"></svg>
       <!-- Flexbox Hierarchy of Cards -->
       <div id="tree-content"></div>
+      <!-- Red Conflict Arrows & Clickable Labels (drawn above cards when enabled) -->
+      <svg id="conflict-lines" aria-hidden="true"></svg>
+      <div id="conflict-labels"></div>
     </div>
 
     <!-- Floating Zoom Controls -->
@@ -545,6 +652,48 @@
       class="pointer-events-none fixed bottom-20 right-5 px-3.5 py-2 rounded-xl bg-[#1e2430]/95 text-[#f0dec0] text-xs font-medium shadow-lg border border-[#b08d57]/40 opacity-0 translate-y-2 transition-all duration-300 z-30"
     ></div>
   </main>
+
+  <!-- =========================================================================
+       CONFLICT DETAILS POPUP MODAL
+       ========================================================================= -->
+  <div
+    id="conflict-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-[2px] p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="conflict-modal-title"
+  >
+    <div class="relative w-full max-w-md rounded-2xl bg-[#faf8f5] text-slate-800 shadow-2xl border-2 border-[#b91c1c] overflow-hidden">
+      <div class="bg-[#7f1d1d] text-[#fef2f2] px-5 py-4 flex items-start justify-between gap-3">
+        <div>
+          <span class="inline-block text-[10px] font-bold uppercase tracking-widest text-red-200 mb-1">
+            Dynastic Conflict
+          </span>
+          <h3 id="conflict-modal-title" class="font-regal text-lg font-bold leading-snug text-white"></h3>
+          <p id="conflict-modal-years" class="text-xs text-red-200 mt-0.5"></p>
+        </div>
+        <button
+          id="conflict-modal-close"
+          type="button"
+          aria-label="Close conflict details"
+          class="w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 text-white text-lg leading-none transition shrink-0"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div class="p-5">
+        <div
+          id="conflict-modal-parties"
+          class="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#7f1d1d] bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 mb-4"
+        ></div>
+        <div
+          id="conflict-modal-body"
+          class="text-sm leading-relaxed text-slate-700 max-h-[45vh] overflow-y-auto pr-1 whitespace-pre-line"
+        ></div>
+      </div>
+    </div>
+  </div>
 
   <script>
     /**
@@ -589,14 +738,6 @@
      * 2. FAMILY DATA (FLAT LIST — NO NESTED BRACKETS NEEDED!)
      *    To add someone new, copy one block below, paste it at the bottom of
      *    the list, and set `parent` to their parent's exact `name`.
-     *
-     *    - `parent`: null for the top ancestor, or the exact `name` of their parent.
-     *    - `image`: Optional. Automatically checks both .jpg and .jpeg!
-     *               If omitted, automatically checks `images/<Name>.jpg` & `.jpeg`.
-     *    - `bio`: Optional (e.g. "bios/Chinggis.json"). If omitted, automatically
-     *             looks for `bios/<Name>.json` and shows "No file found" if missing.
-     *    - `important_espouse`: Set to `true` and include an `espouse: { ... }`
-     *                           object to display a consort side-by-side.
      * =========================================================================
      */
     const familyMembers = [
@@ -606,7 +747,7 @@
         reign: "1162–1227",
         spouse: "Borte",
         religion: "Mongolian Shamanism",
-        country: ["Mongolia","Great Khan"],
+        country: ["Mongolia", "Great Khan"],
         image: "images/Chinggis.jpeg",
         important_espouse: true,
         espouse: {
@@ -645,7 +786,6 @@
         country: "Golden Horde",
         image: "images/Berke.jpg"
       },
-
       {
         name: "Chagatai",
         parent: "Chinggis Khan",
@@ -661,7 +801,7 @@
         reign: "1186–1241",
         spouse: "Töregene",
         religion: "Mongolian Shamanism",
-        country: ["Mongolia","Great Khan"],
+        country: ["Mongolia", "Great Khan"],
         image: "images/Ogodei.jpg",
         important_espouse: true,
         espouse: {
@@ -687,7 +827,7 @@
         parent: "Ögedei",
         reign: "1206–1248",
         religion: "Nestorian Christianity",
-        country: ["Mongolia","Great Khan"],
+        country: ["Mongolia", "Great Khan"],
         image: "images/Guyuk.jpg"
       },
       {
@@ -698,13 +838,12 @@
         country: "Chagatai Khanate",
         image: "images/Kaidu.jpg"
       },
-
       {
         name: "Möngke",
         parent: "Tolui",
         reign: "1209–1259",
         religion: "Mongolian Shamanism",
-        country: ["Mongolia","Great Khan"],
+        country: ["Mongolia", "Great Khan"],
         image: "images/Mongke.jpg"
       },
       {
@@ -739,7 +878,61 @@
         country: "Mongolia",
         image: "images/Ariq.jpeg"
       }
+    ];
 
+    /**
+     * =========================================================================
+     * 2B. DYNASTIC CONFLICTS DATA
+     *     Add, edit, or remove conflicts here.
+     *     - `from` & `to`: Exact `name` of the two family members.
+     *     - `name`: Conflict title shown on the red arrow badge & popup header.
+     *     - `years`: Optional date range shown in the popup.
+     *     - `description`: Explanation text displayed when the conflict is clicked.
+     *     - `bidirectional`: `true` for a double-headed arrow (default), `false` for one-way (`from` -> `to`).
+     *     - `curve`: Optional arc height in pixels (negative bends upward, positive bends downward).
+     * =========================================================================
+     */
+    const familyConflicts = [
+      {
+        name: "Toluid Civil War",
+        from: "Kublai",
+        to: "Ariq Böke",
+        years: "1260–1264",
+        bidirectional: true,
+        curve: -85,
+        description:
+          "A succession war fought between brothers Kublai and Ariq Böke after the death of Möngke Khan. Both claimed the title of Great Khan at competing kurultais. Kublai's victory secured his power in China and accelerated the division of the Mongol Empire into largely independent khanates."
+      },
+      {
+        name: "Berke–Hülegü War",
+        from: "Berke",
+        to: "Hülëgü",
+        years: "1262–1266",
+        bidirectional: true,
+        curve: -140,
+        description:
+          "The first open war between two Mongol khanates—the Golden Horde under Berke and the Ilkhanate under Hülëgü. Driven by territorial disputes in the Caucasus and Berke's outrage over Hülëgü's sack of Baghdad and execution of the Abbasid Caliph, it permanently split the western Mongol realms."
+      },
+      {
+        name: "Kaidu–Kublai War",
+        from: "Kaidu",
+        to: "Kublai",
+        years: "1268–1301",
+        bidirectional: true,
+        curve: 85,
+        description:
+          "A decades-long conflict between Kaidu of the House of Ögedei and his cousin Kublai Khan of the Yuan Dynasty. Challenging Toluid supremacy, Kaidu forged a Central Asian power base that fought Kublai—and later Kublai's successor Temür—until Kaidu's death."
+      },
+      {
+        name: "Batu–Güyük Rivalry",
+        from: "Batu",
+        to: "Güyük",
+        years: "1246–1248",
+        bidirectional: true,
+        curve: 75,
+        description:
+          "Deep personal and political hostility between Batu (founder of the Golden Horde) and his cousin Güyük (the third Great Khan) dating back to the western campaign in Europe. Güyük marched an army west toward Batu's territory in 1248, with open civil war averted only by Güyük's sudden death en route."
+      }
     ];
 
     function buildTreeFromFlatList(list) {
@@ -780,6 +973,7 @@
 
     let activeFilter = "default";
     let highlightedValue = null;
+    let showConflicts = false;
 
     // Pan & Zoom state
     let scale = 1;
@@ -796,6 +990,16 @@
     const treeStage = document.getElementById("tree-stage");
     const treeLines = document.getElementById("tree-lines");
     const treeContent = document.getElementById("tree-content");
+    const conflictLines = document.getElementById("conflict-lines");
+    const conflictLabels = document.getElementById("conflict-labels");
+    const conflictToggleBtn = document.getElementById("conflict-toggle-btn");
+    const conflictToggleKnob = document.getElementById("conflict-toggle-knob");
+    const conflictModal = document.getElementById("conflict-modal");
+    const conflictModalTitle = document.getElementById("conflict-modal-title");
+    const conflictModalYears = document.getElementById("conflict-modal-years");
+    const conflictModalParties = document.getElementById("conflict-modal-parties");
+    const conflictModalBody = document.getElementById("conflict-modal-body");
+    const conflictModalClose = document.getElementById("conflict-modal-close");
     const legendContainer = document.getElementById("legend-container");
     const clearHighlightBtn = document.getElementById("clear-highlight-btn");
     const zoomReadout = document.getElementById("zoom-readout");
@@ -844,25 +1048,21 @@
       const lowerVal = cleanVal.toLowerCase();
       const curatedMap = COLOR_MAPS[filterType] || {};
 
-      // 1. Exact match in curated COLOR_MAPS
       if (curatedMap[cleanVal]) {
         return curatedMap[cleanVal];
       }
 
-      // 2. Case-insensitive convenience match in curated COLOR_MAPS
       for (const [key, hex] of Object.entries(curatedMap)) {
         if (key.toLowerCase() === lowerVal) {
           return hex;
         }
       }
 
-      // 3. Previously auto-assigned color in runtime cache
       const cache = dynamicColorCache[filterType] || (dynamicColorCache[filterType] = {});
       if (cache[lowerVal]) {
         return cache[lowerVal];
       }
 
-      // 4. Pick the next unused color from AUTO_COLOR_PALETTE
       const usedColors = new Set([
         ...Object.values(curatedMap).map((c) => c.toLowerCase()),
         ...Object.values(cache).map((c) => c.toLowerCase())
@@ -870,7 +1070,6 @@
 
       let assignedColor = AUTO_COLOR_PALETTE.find((hex) => !usedColors.has(hex.toLowerCase()));
 
-      // 5. Fallback: deterministic golden-angle HSL color if all palette colors are used
       if (!assignedColor) {
         const index = Object.keys(cache).length + 1;
         const hue = Math.round((index * 137.508) % 360);
@@ -930,7 +1129,6 @@
           : [`${base}.jpeg`, `${base}.jpg`];
       }
 
-      // If no extension is given (e.g. "images/Chinggis"), try both
       if (!/\.[a-z0-9]+$/i.test(raw)) {
         return [`${raw}.jpg`, `${raw}.jpeg`];
       }
@@ -941,6 +1139,7 @@
     function createPersonCard(person, isSpouse = false) {
       const scene = document.createElement("div");
       scene.className = `card-scene ${isSpouse ? "spouse-card" : "ruler-card"}`;
+      scene.dataset.name = person.name;
       scene.dataset.religion = parseFilterValues(person.religion).join("|");
       scene.dataset.country = parseFilterValues(person.country).join("|");
       scene.style.setProperty("--node-color", getNodeColor(person, activeFilter));
@@ -1002,7 +1201,6 @@
         </div>
       `;
 
-      // Automatically try .jpg and .jpeg before falling back to the monogram
       const imgEl = scene.querySelector(".portrait-img");
       const imageCandidates = getImageCandidates(person);
       let candidateIndex = 0;
@@ -1017,7 +1215,6 @@
       });
       imgEl.src = imageCandidates[0];
 
-      // Allow scrolling inside bio without zooming the canvas
       const bioEl = scene.querySelector(".card-bio");
       bioEl.addEventListener(
         "wheel",
@@ -1033,7 +1230,6 @@
       const bioPath = getBioPath(person);
       cardEl.dataset.bio = bioPath;
 
-      // Flip card on clean click (ignore if user was pan-dragging)
       scene.addEventListener("click", async (e) => {
         if (dragDistance > 6) return;
         e.stopPropagation();
@@ -1053,7 +1249,6 @@
       const nodeEl = document.createElement("div");
       nodeEl.className = "tree-node";
 
-      // Pair container: Ruler card + optional Important Spouse card
       const pairEl = document.createElement("div");
       pairEl.className = "node-pair";
       pairEl.appendChild(createPersonCard(node, false));
@@ -1063,7 +1258,6 @@
       }
       nodeEl.appendChild(pairEl);
 
-      // Children row
       if (node.children && node.children.length > 0) {
         const childrenEl = document.createElement("div");
         childrenEl.className = "node-children";
@@ -1082,14 +1276,12 @@
         treeContent.appendChild(buildTreeDOM(royalData));
       }
       drawConnectors();
+      drawConflicts();
     }
 
     /**
      * =========================================================================
      * 7. PRECISION SVG TREE CONNECTORS (`drawConnectors()`)
-     *    Measures real DOM coordinates relative to #tree-stage divided by
-     *    current zoom scale so lines remain exact for single children,
-     *    multi-child branches, and ruler+consort couples.
      * =========================================================================
      */
     function createSvgElement(tag, attrs = {}) {
@@ -1135,7 +1327,6 @@
           const marriageY = (rulerBox.centerY + spouseBox.centerY) / 2;
           const midX = (rulerBox.right + spouseBox.left) / 2;
 
-          // Double antique-gold horizontal marriage lines
           treeLines.appendChild(
             createSvgElement("line", {
               x1: rulerBox.right,
@@ -1157,7 +1348,6 @@
             })
           );
 
-          // Decorative antique-gold diamond at the marriage midpoint
           treeLines.appendChild(
             createSvgElement("polygon", {
               points: `${midX},${marriageY - 6} ${midX + 6},${marriageY} ${midX},${marriageY + 6} ${midX - 6},${marriageY}`,
@@ -1167,7 +1357,6 @@
             })
           );
 
-          // Lineage stem starts from exact midpoint of the marriage line
           startX = midX;
           startY = marriageY + 6;
           parentBottom = Math.max(rulerBox.bottom, spouseBox.bottom);
@@ -1194,7 +1383,6 @@
         const minChildTop = Math.min(...childTargets.map((c) => c.y));
         const midY = parentBottom + (minChildTop - parentBottom) / 2;
 
-        // Vertical drop from parent (or marriage midpoint) to midY
         treeLines.appendChild(
           createSvgElement("path", {
             d: `M ${startX} ${startY} L ${startX} ${midY}`,
@@ -1205,7 +1393,6 @@
           })
         );
 
-        // Horizontal distribution bar spanning startX and all child ruler X positions
         const allXs = [startX, ...childTargets.map((c) => c.x)];
         const minX = Math.min(...allXs);
         const maxX = Math.max(...allXs);
@@ -1222,7 +1409,6 @@
           );
         }
 
-        // Vertical drops from midY to the exact top-center of each child's RULER card
         childTargets.forEach((target) => {
           treeLines.appendChild(
             createSvgElement("path", {
@@ -1239,6 +1425,225 @@
 
     /**
      * =========================================================================
+     * 7B. DYNASTIC CONFLICTS OVERLAY (RED ARROWS, LABELS & POPUP MODAL)
+     * =========================================================================
+     */
+    function findCardByName(name) {
+      return Array.from(document.querySelectorAll(".card-scene")).find(
+        (el) => el.dataset.name === name
+      );
+    }
+
+    // Finds the exact point on a card's padded border facing a target coordinate
+    function getBoxBorderPoint(box, targetX, targetY, pad = 6) {
+      const dx = targetX - box.centerX;
+      const dy = targetY - box.centerY;
+      if (dx === 0 && dy === 0) {
+        return { x: box.centerX, y: box.centerY };
+      }
+
+      const halfW = (box.right - box.left) / 2 + pad;
+      const halfH = (box.bottom - box.top) / 2 + pad;
+      const scaleX = dx !== 0 ? halfW / Math.abs(dx) : Infinity;
+      const scaleY = dy !== 0 ? halfH / Math.abs(dy) : Infinity;
+      const t = Math.min(scaleX, scaleY);
+
+      return {
+        x: box.centerX + dx * t,
+        y: box.centerY + dy * t
+      };
+    }
+
+    function openConflictModal(conflict) {
+      conflictModalTitle.textContent = conflict.name;
+      conflictModalYears.textContent = conflict.years || "";
+      conflictModalYears.classList.toggle("hidden", !conflict.years);
+
+      const arrowSymbol = conflict.bidirectional === false ? "&rarr;" : "&harr;";
+      conflictModalParties.innerHTML = `
+        <span class="px-2 py-0.5 rounded-md bg-white border border-red-200">${conflict.from}</span>
+        <span class="text-red-500 font-bold" aria-hidden="true">${arrowSymbol}</span>
+        <span class="px-2 py-0.5 rounded-md bg-white border border-red-200">${conflict.to}</span>
+      `;
+
+      conflictModalBody.textContent =
+        conflict.description || "No description provided for this conflict.";
+
+      conflictModal.classList.remove("hidden");
+      conflictModal.classList.add("flex");
+    }
+
+    function closeConflictModal() {
+      conflictModal.classList.add("hidden");
+      conflictModal.classList.remove("flex");
+    }
+
+    function drawConflicts() {
+      conflictLines.innerHTML = "";
+      conflictLabels.innerHTML = "";
+
+      if (!showConflicts || familyConflicts.length === 0) return;
+
+      // SVG Red Arrowhead Definitions
+      const defs = createSvgElement("defs");
+
+      const endMarker = createSvgElement("marker", {
+        id: "conflict-arrow-end",
+        viewBox: "0 0 10 10",
+        refX: 8.5,
+        refY: 5,
+        markerWidth: 6.5,
+        markerHeight: 6.5,
+        orient: "auto"
+      });
+      endMarker.appendChild(
+        createSvgElement("path", {
+          d: "M 0 1 L 10 5 L 0 9 z",
+          fill: "#dc2626"
+        })
+      );
+
+      const startMarker = createSvgElement("marker", {
+        id: "conflict-arrow-start",
+        viewBox: "0 0 10 10",
+        refX: 1.5,
+        refY: 5,
+        markerWidth: 6.5,
+        markerHeight: 6.5,
+        orient: "auto"
+      });
+      startMarker.appendChild(
+        createSvgElement("path", {
+          d: "M 10 1 L 0 5 L 10 9 z",
+          fill: "#dc2626"
+        })
+      );
+
+      defs.appendChild(endMarker);
+      defs.appendChild(startMarker);
+      conflictLines.appendChild(defs);
+
+      const stageRect = treeStage.getBoundingClientRect();
+
+      familyConflicts.forEach((conflict, index) => {
+        const fromEl = findCardByName(conflict.from);
+        const toEl = findCardByName(conflict.to);
+        if (!fromEl || !toEl) {
+          console.warn(`Conflict "${conflict.name}" references unknown member(s): ${conflict.from}, ${conflict.to}`);
+          return;
+        }
+
+        const fromBox = getRelativeBox(fromEl, stageRect);
+        const toBox = getRelativeBox(toEl, stageRect);
+
+        // Compute quadratic Bezier control point perpendicular to the line between centers
+        const dx = toBox.centerX - fromBox.centerX;
+        const dy = toBox.centerY - fromBox.centerY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const nx = -dy / dist;
+        const ny = dx / dist;
+
+        const defaultCurve = index % 2 === 0 ? -85 : 85;
+        const curveOffset = typeof conflict.curve === "number" ? conflict.curve : defaultCurve;
+
+        const midCenterX = (fromBox.centerX + toBox.centerX) / 2;
+        const midCenterY = (fromBox.centerY + toBox.centerY) / 2;
+        const ctrlX = midCenterX + nx * curveOffset;
+        const ctrlY = midCenterY + ny * curveOffset;
+
+        // Start & end precisely on the outer borders of the two cards
+        const startPt = getBoxBorderPoint(fromBox, ctrlX, ctrlY, 6);
+        const endPt = getBoxBorderPoint(toBox, ctrlX, ctrlY, 6);
+
+        const pathD = `M ${startPt.x} ${startPt.y} Q ${ctrlX} ${ctrlY} ${endPt.x} ${endPt.y}`;
+
+        // Exact midpoint of quadratic Bezier curve at t = 0.5
+        const labelX = 0.25 * startPt.x + 0.5 * ctrlX + 0.25 * endPt.x;
+        const labelY = 0.25 * startPt.y + 0.5 * ctrlY + 0.25 * endPt.y;
+
+        // Create SVG group for hit target + visible red arrow
+        const group = createSvgElement("g", { class: "conflict-group" });
+        const hitPath = createSvgElement("path", {
+          d: pathD,
+          class: "conflict-hit-path"
+        });
+
+        const pathAttrs = {
+          d: pathD,
+          class: "conflict-path",
+          "marker-end": "url(#conflict-arrow-end)"
+        };
+        if (conflict.bidirectional !== false) {
+          pathAttrs["marker-start"] = "url(#conflict-arrow-start)";
+        }
+        const visiblePath = createSvgElement("path", pathAttrs);
+
+        group.appendChild(hitPath);
+        group.appendChild(visiblePath);
+        conflictLines.appendChild(group);
+
+        // Create clickable HTML label pill at midpoint
+        const labelBtn = document.createElement("button");
+        labelBtn.type = "button";
+        labelBtn.className = "conflict-label";
+        labelBtn.style.left = `${labelX}px`;
+        labelBtn.style.top = `${labelY}px`;
+        labelBtn.innerHTML = `<span aria-hidden="true">&#9876;</span><span>${conflict.name}</span>`;
+        conflictLabels.appendChild(labelBtn);
+
+        // Shared hover highlight for arrow, label, and both involved royal cards
+        const setHover = (isHovered) => {
+          group.classList.toggle("is-hovered", isHovered);
+          labelBtn.classList.toggle("is-hovered", isHovered);
+          fromEl.classList.toggle("is-conflict-focus", isHovered);
+          toEl.classList.toggle("is-conflict-focus", isHovered);
+        };
+
+        hitPath.addEventListener("mouseenter", () => setHover(true));
+        hitPath.addEventListener("mouseleave", () => setHover(false));
+        labelBtn.addEventListener("mouseenter", () => setHover(true));
+        labelBtn.addEventListener("mouseleave", () => setHover(false));
+
+        // Open conflict popup on clean click (ignore pan-drag gestures)
+        const handleOpen = (e) => {
+          if (dragDistance > 6) return;
+          e.stopPropagation();
+          openConflictModal(conflict);
+        };
+
+        hitPath.addEventListener("click", handleOpen);
+        labelBtn.addEventListener("click", handleOpen);
+      });
+    }
+
+    function setConflictsEnabled(enabled) {
+      showConflicts = enabled;
+      conflictToggleBtn.setAttribute("aria-checked", String(showConflicts));
+
+      if (showConflicts) {
+        conflictToggleBtn.classList.remove("bg-slate-800", "border-slate-600");
+        conflictToggleBtn.classList.add("bg-[#b91c1c]", "border-red-400");
+        conflictToggleKnob.classList.remove("translate-x-1", "bg-slate-300");
+        conflictToggleKnob.classList.add("translate-x-5", "bg-white");
+        drawConflicts();
+        showToast("Conflicts overlay enabled — click any red label");
+      } else {
+        conflictToggleBtn.classList.add("bg-slate-800", "border-slate-600");
+        conflictToggleBtn.classList.remove("bg-[#b91c1c]", "border-red-400");
+        conflictToggleKnob.classList.add("translate-x-1", "bg-slate-300");
+        conflictToggleKnob.classList.remove("translate-x-5", "bg-white");
+        conflictLines.innerHTML = "";
+        conflictLabels.innerHTML = "";
+        document.querySelectorAll(".card-scene.is-conflict-focus").forEach((el) => {
+          el.classList.remove("is-conflict-focus");
+        });
+        closeConflictModal();
+        showToast("Conflicts overlay hidden");
+      }
+    }
+
+    /**
+     * =========================================================================
      * 8. FILTER SWITCHING, LEGEND & LIVE BIO REFRESH
      * =========================================================================
      */
@@ -1246,7 +1651,6 @@
       activeFilter = newFilter;
       highlightedValue = null;
 
-      // Update sidebar filter button styling
       document.querySelectorAll(".filter-btn").forEach((btn) => {
         const isActive = btn.dataset.filter === activeFilter;
         if (isActive) {
@@ -1258,7 +1662,6 @@
         }
       });
 
-      // Update every card's border color, front filter pills, and back lens badge
       document.querySelectorAll(".card-scene").forEach((scene) => {
         scene.classList.remove("is-dimmed", "is-highlighted");
 
@@ -1286,7 +1689,6 @@
 
       renderLegend();
 
-      // Live-update bio text inside any currently flipped cards
       const openCards = document.querySelectorAll(".card.is-flipped");
       if (openCards.length > 0) {
         await Promise.all(
@@ -1302,7 +1704,6 @@
       legendContainer.innerHTML = "";
       clearHighlightBtn.classList.toggle("hidden", !highlightedValue);
 
-      // Build legend entries dynamically from the active filter's values in the tree
       const legendEntries = new Map();
 
       if (activeFilter === "default") {
@@ -1389,6 +1790,7 @@
 
       applyTransform();
       drawConnectors();
+      drawConflicts();
     }
 
     function zoomBy(factor, clientX = null, clientY = null) {
@@ -1406,7 +1808,6 @@
       applyTransform();
     }
 
-    // Unified Pointer Events for mouse & touch panning
     viewport.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
       isPointerDown = true;
@@ -1440,7 +1841,6 @@
       }, 25);
     });
 
-    // Cursor-centered scroll-wheel zoom
     viewport.addEventListener(
       "wheel",
       (e) => {
@@ -1458,6 +1858,20 @@
      */
     document.querySelectorAll(".filter-btn").forEach((btn) => {
       btn.addEventListener("click", () => setFilter(btn.dataset.filter));
+    });
+
+    conflictToggleBtn.addEventListener("click", () => {
+      setConflictsEnabled(!showConflicts);
+    });
+
+    conflictModalClose.addEventListener("click", closeConflictModal);
+    conflictModal.addEventListener("click", (e) => {
+      if (e.target === conflictModal) closeConflictModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !conflictModal.classList.contains("hidden")) {
+        closeConflictModal();
+      }
     });
 
     clearHighlightBtn.addEventListener("click", () => {
@@ -1498,12 +1912,14 @@
       if (document.fonts && document.fonts.ready) {
         document.fonts.ready.then(() => {
           drawConnectors();
+          drawConflicts();
         });
       }
     });
 
     window.addEventListener("resize", () => {
       drawConnectors();
+      drawConflicts();
     });
   </script>
 </body>
