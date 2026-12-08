@@ -6,25 +6,25 @@
     "years": "1260–1264",
     "bidirectional": true,
     "curve": 225,
-    "description": "After Möngke's death there was a sudden power gap. In the meantime, his brother Ariq Boke claimed the title of Khan- while his brother Kublai was in a campaign in China, and Hulegu in the Western end of the empire. Nonetheless, Kublai also claimed the title- resulting in a sucession war. In particular, Ariq was supported by a more conservative faction of the empire that wanted the empire to remain closer to Mongolian tradition. Meanwhile, Kublai was much more cosmopolitan, drawing heavy influence from China. In the end, the conflict resulted in the permanent fragmentation of the empire."
+    "description": "After Möngke's death there was a sudden power gap. In the meantime, his brother Ariq Boke claimed the title of Khan- while his brother Kublai was in a campaign in China, and Hulegu in the Western end of the empire. Nonetheless, Kublai also claimed the title- resulting in a sucession war. In particular, Ariq was supported by a more conservative faction of the empire that wanted the empire to remain closer to Mongolian tradition. Meanwhile, Kublai was much more cosmopolitan, drawing heavy influence from China. In the end, the conflict resulted in the permanent fragmentation of the empire, with Kublai only exerting influence over the Yuan dinasty and the Ilkhanate, and his sucessors only the former."
   },
   {
     "name": "Kublai-Kaidu war",
     "from": "Kublai",
     "to": "Kaidu",
-    "years": "1260–1264",
+    "years": "1268–1301",
     "bidirectional": true,
     "curve": 225,
-    "description": "Kaidu, the de facto leader of the Chagatai Khanate, opposed the rule of his cousin, who he thought was too sinified- supporting Ariq Boke claim to power. Even after Kublai's vicotry over his brother, Kaidu still refused to recognize Kublai's authority, and continued to have conflict over lands with him."
+    "description": "Kaidu, the de facto leader of the Chagatai Khanate, opposed the rule of his cousin, who he thought was too sinified- supporting Ariq Boke claim to power. Even after Kublai's vicotry over his brother, Kaidu still refused to recognize Kublai's authority, and continued to have conflict over lands with him. The conflict lasted two generations of leader, and even spilled over to the Ilkhanate (who was still closely allied with Kublai)"
   },
   {
     "name": "Berke Hülegü war",
     "from": "Berke",
     "to": "Hülëgü",
-    "years": "1260–1264",
+    "years": "1262–1263, 1265-1266",
     "bidirectional": true,
     "curve": 375,
-    "description": "This is the first war that religin played a major role in. Hülegü, who wouuld go on to conquer most of the modern Middle East (including Persia)- destroyed and plundered many Muslim land, most notorious of which the Bahdad Sultanate. Moreover, once he entered in a war against the Mamluks, he requested the Golden Horde not to sell them slaves (who would go to the military)- which would be economically damaging. As such, Berke, himself a Muslim, allied with the Mamluks to fight Hülegü."
+    "description": "This is the first war that religin played a major role in. Hülegü, who would go on to conquer most of the modern Middle East (including Persia)- destroyed and plundered many Muslim land, most notorious of which the Bahdad Sultanate. Moreover, once he entered in a war against the Mamluks, he requested the Golden Horde not to sell them slaves (who would go to the military)- which would be economically damaging. As such, Berke, himself a Muslim, allied with the Mamluks to fight Hülegü."
   },
   {
     "name": "Batu Guyuk",
@@ -33,6 +33,6 @@
     "years": "1260–1264",
     "bidirectional": true,
     "curve": 225,
-    "description": "After Ogodei's death, there was a lot of tension in the family. Batu, a Jochid leader of the golden horse, was a very sucessful military leader- but as he was a Jochid, he was not a contender for the throne. Nonetheless, he tried to influence the Kurultai, opposing his cousin Guyuk. On the other hand, Guyuk was supported by the regent of the empire, his own mother- which lead to a power struggle between the different branches of the family. iN the end, it was resolved when Guyuk won the Kurultai, and Batu respected the decision."
+    "description": "After Ogodei's death, there was a lot of tension in the family. Batu, a Jochid leader of the golden horse, was a very sucessful military leader- but as he was a Jochid, he was not a contender for the throne. Nonetheless, he tried to influence the Kurultai so that Möngke would win it, and actively opposed his cousin Guyuk. On the other hand, Guyuk was supported by the regent of the empire, his own mother- which lead to a power struggle between the different branches of the family. iN the end, it was resolved when Guyuk won the Kurultai, and Batu respected the decision."
   }
 ]
