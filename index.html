@@ -309,7 +309,7 @@
       align-items: center;
       justify-content: center;
       padding-bottom: 36px;
-      background: radial-gradient(circle at 50% 30%, #343f52 0%, #1e2430 60%, #131822 100%);
+      background: radial-gradient(circle at 50% 35%, #2a3b55 0%, #1a2436 60%, #111827 100%);
       backface-visibility: hidden;
       -webkit-backface-visibility: hidden;
     }
@@ -479,8 +479,8 @@
     <div class="p-5 border-b border-slate-700/60">
       <div class="flex items-center gap-2.5 mb-1.5">
         <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#b08d57]/20 border border-[#b08d57]/50 text-[#e5cba0]">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z" />
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 20C5.5 14.5 6.5 8.5 10 4.5L11.2 2.2L13 4.5C15.6 5.5 17.8 8 19.5 10.6C20 11.4 19.4 12.6 18.2 12.7L15.6 12.2C14.2 12 13.2 12.8 13.4 14.3C13.7 16.4 15 18.2 17 20H6Z" />
           </svg>
         </span>
         <div>
@@ -1144,7 +1144,6 @@
       scene.dataset.country = parseFilterValues(person.country).join("|");
       scene.style.setProperty("--node-color", getNodeColor(person, activeFilter));
 
-      const monogram = getMonogram(person.name);
       const consortBadgeHTML = isSpouse
         ? `<span class="consort-badge">Consort</span>`
         : "";
@@ -1154,15 +1153,19 @@
           <!-- FRONT FACE -->
           <div class="card-face card-front">
             <div class="portrait-box">
-              <!-- Inline SVG Royal Silhouette & Monogram Fallback -->
+              <!-- Inline SVG Question Mark Fallback -->
               <div class="portrait-fallback" aria-hidden="true">
                 <svg width="74" height="74" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
-                  <path d="M25 22L28 13L35 19L40 11L45 19L52 13L55 22H25Z" fill="#d4af37" fill-opacity="0.88"/>
-                  <circle cx="40" cy="36" r="11" fill="#94a3b8" fill-opacity="0.35"/>
-                  <path d="M20 68C20 55.85 28.95 49 40 49C51.05 49 60 55.85 60 68" fill="#94a3b8" fill-opacity="0.3"/>
-                  <circle cx="40" cy="42" r="33" stroke="#d4af37" stroke-opacity="0.3" stroke-width="1.5" stroke-dasharray="3 3"/>
+                  <circle cx="40" cy="40" r="33" stroke="#d4af37" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="3 3"/>
+                  <path
+                    d="M31.5 31C31.5 26 35.3 22.5 40.3 22.5C45.4 22.5 49 25.7 49 30.2C49 33.8 46.9 36.1 43.4 38.2C40.7 39.8 39.8 41.2 39.8 44.2V45.5"
+                    stroke="#e5cba0"
+                    stroke-width="4.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <circle cx="39.8" cy="54.5" r="3" fill="#e5cba0"/>
                 </svg>
-                <span class="font-regal text-xs tracking-widest text-[#e5cba0]/85 -mt-1">${monogram}</span>
               </div>
 
               <!-- Portrait Image -->
